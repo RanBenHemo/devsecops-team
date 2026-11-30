@@ -153,6 +153,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
 אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `nvidia/nemotron-3-ultra-550b-a55b:free`). מודלים חינמיים ב־OpenRouter נעלמים מדי פעם, ואז מקבלים 404 וצריך לבחור מודל אחר.
+אם גם המודל הזה מחזיר 404, מודל הגיבוי הוא `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free` (הוא עבד בבדיקה ב־1.12.2026).
 בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום.
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
