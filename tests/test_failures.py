@@ -166,11 +166,11 @@ class AlwaysAnalyze(DecisionModel):
 def test_a_failed_attempt_costs_one_step_of_the_budget(monkeypatch):
     monkeypatch.setitem(registry.FUNCTIONS, "analyze_code", FlakyTool(ToolError("timeout"), OK))
 
-    run = BaseAgent("pen_tester", AlwaysAnalyze(), max_steps=3).run({"observations": []})
+    run = BaseAgent("pen_tester", AlwaysAnalyze(), max_steps=2).run({"observations": []})
 
-    # Step 1 took two attempts (two steps of the budget), so only one more decision was left.
+    # Step 1 took two attempts, so it used both steps of the budget and no decision was left.
     assert run["status"] == "budget_exhausted"
-    assert [entry["step"] for entry in run["trace"]] == [1, 3]
+    assert [entry["step"] for entry in run["trace"]] == [1]
     assert [a.get("error", "ok") for a in run["trace"][0]["attempts"]] == ["timeout", "ok"]
     assert run["trace"][0]["decision"] == "executed"
 

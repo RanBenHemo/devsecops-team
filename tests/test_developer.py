@@ -164,7 +164,7 @@ def test_developer_cannot_call_analyze_code():
 
 
 def test_budget_is_fresh_for_each_finding():
-    reads = [read()] * 4
+    reads = [read(1, end) for end in (2, 3, 4, 5)]  # four different reads: the same read again is loop_detected
     model = PlanModel({"F1": reads + [skipped("F1", "done")], "F2": reads + [skipped("F2", "done")]})
 
     run = fix(model, SECRET, SQL)

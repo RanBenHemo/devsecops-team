@@ -2,8 +2,12 @@
 
 Usage:
     main.py review <file> [--model scripted|llm] [--keep-work] [--trace]
+                   [--trace-out <path>] [--simulate-transient <tool>:<n>]
         The team run (orchestrator.py): pen_tester -> developer -> tester, with up
         to 3 attempts per finding. Writes decision cards to reports/.
+        --trace-out writes the run's trace as JSON (trace_file.py).
+        --simulate-transient is a MOCK for the demo: the tool fails with a
+        temporary error on its first n attempts (tools/mocks.py).
     main.py apply <report.json> --ids F1,F2
         Run only by a human: writes the chosen ready fixes into the file, after
         checking them together on a copy. Never commits.
@@ -19,6 +23,7 @@ Exit code: 0 = no real findings (apply: applied), 1 = at least one real finding,
 import argparse
 import json
 import sys
+from contextlib import contextmanager
 
 import config
 from agents.developer import Developer
@@ -32,9 +37,12 @@ from models.llm_tester import LLMTesterModel
 from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedTesterModel
 from reports import write_report
 from state import new_run_id
+from tools import registry
 from tools.apply_fixes import apply_report
 from tools.contracts import validate_input
+from tools.mocks import MOCK_transient
 from tools.workspace import remove_stale_copies
+from trace_file import TraceRecorder
 
 # Live trace lines start with this, so the full trace at the end is easy to find.
 TRACE_PREFIX = "[trace] "
@@ -71,28 +79,51 @@ def review_command(argv):
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
     parser.add_argument("--keep-work", action="store_true", help="keep the run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
+    parser.add_argument("--trace-out", metavar="PATH", help="also write the run's trace to this JSON file")
+    parser.add_argument("--simulate-transient", metavar="TOOL:N", type=transient_spec,
+                        help="MOCK, for the demo only: TOOL fails with a temporary error (timeout) "
+                             "on its first N attempts, then the real tool runs")
     args = parser.parse_args(argv)
     models = MODELS[args.model]
     deadline = Deadline(config.REVIEW_DEADLINE_SECONDS)
     remove_stale_copies()
     run_id = new_run_id()  # made by the application; every trace line, copy folder and report file carries it
+    recorder = None
+    if args.trace_out:
+        spec = args.simulate_transient and f"{args.simulate_transient[0]}:{args.simulate_transient[1]}"
+        recorder = TraceRecorder(run_id, args.model, spec)
+
+    def on_step(name, finding_id, entry):
+        if args.trace:
+            print_step(name, finding_id, entry, run_id)
+        if recorder:
+            recorder.step(name, finding_id, entry)
+
+    def on_event(event):
+        if args.trace:
+            print_event(event, run_id)
+        if recorder:
+            recorder.graph(event)
 
     def prepare(agent):
         agent.deadline = deadline
-        if args.trace:
-            agent.on_step = lambda name, finding_id, entry: print_step(name, finding_id, entry, run_id)
+        agent.on_step = on_step
+        agent.on_end = recorder.end if recorder else None
         return agent
 
     orchestrator = Orchestrator(prepare(PenTester(models["pen_tester"]())), prepare(Developer(models["developer"]())),
-                                prepare(Tester(models["tester"]())), deadline, args.keep_work,
-                                on_event=(lambda event: print_event(event, run_id)) if args.trace else None)
-    state = orchestrator.review(args.file_path, run_id)
+                                prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
+    with simulated_transient(args.simulate_transient):
+        state = orchestrator.review(args.file_path, run_id)
     report = state["final_report"]
     files = write_report(report)
 
     print(json.dumps({"report_files": files, **report}, indent=2, ensure_ascii=False))
     if args.trace:
         print(json.dumps({"run_id": run_id, **state["runs"]}, indent=2, ensure_ascii=False), file=sys.stderr)
+    if recorder:
+        recorder.report(report)
+        recorder.write(args.trace_out)
     if report["status"] in ("error", "partial") or deadline.hit:
         return 2
     return 1 if report["cards"] else 0
@@ -184,6 +215,36 @@ def single_pass(argv):
         # The trace goes to stderr, so stdout stays clean JSON for scripts.
         print(json.dumps(trace, indent=2, ensure_ascii=False), file=sys.stderr)
     return code
+
+
+def transient_spec(text):
+    """--simulate-transient TOOL:N -> (tool, n). The tool must be one an agent can call."""
+    tool, _, count = text.partition(":")
+    if tool not in registry.FUNCTIONS or not count.isdigit() or not 1 <= int(count) <= 10:
+        raise argparse.ArgumentTypeError(
+            f"expected TOOL:N with N from 1 to 10, TOOL one of {', '.join(sorted(registry.FUNCTIONS))}")
+    return tool, int(count)
+
+
+@contextmanager
+def simulated_transient(spec):
+    """MOCK: for this run only, put a failing stand-in (tools/mocks.py) in front of the real tool.
+
+    The agents still ask for the tool by its real name and pass every registry check;
+    only the function behind it fails first. The real function is put back afterwards.
+    """
+    if spec is None:
+        yield
+        return
+    tool, failures = spec
+    real = registry.FUNCTIONS[tool]
+    print(f"MOCK: {tool} fails with a temporary error (timeout) on its first {failures} attempt(s)",
+          file=sys.stderr)
+    registry.FUNCTIONS[tool] = MOCK_transient(real, failures)
+    try:
+        yield
+    finally:
+        registry.FUNCTIONS[tool] = real
 
 
 def print_event(event, run_id=None):

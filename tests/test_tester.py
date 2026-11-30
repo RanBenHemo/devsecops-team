@@ -161,7 +161,9 @@ def test_tester_asking_for_other_tools_is_not_allowed(name, args):
 
 
 def test_running_out_of_steps_is_budget_exhausted():
-    run = verify(PlanModel(RESCAN, RESCAN, RESCAN, RESCAN), GOOD_SQL)
+    # A copy id that does not exist fails every time, so the repeat check never stops it.
+    missing = {"kind": "tool", "name": "rescan", "args": {"copy_id": "run-00000000"}}
+    run = verify(PlanModel(missing, missing, missing, missing), GOOD_SQL)
 
     assert run["status"] == "budget_exhausted"
     assert run["result"]["verifications"][0]["verdict"] == "human"

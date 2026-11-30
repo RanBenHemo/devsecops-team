@@ -32,14 +32,20 @@ def test_deadline_counts_down(clock):
 # ---------- the agent loop ----------
 
 class SlowModel(DecisionModel):
-    """Asks for a tool and moves the clock forward each time."""
+    """Asks for a tool and moves the clock forward each time.
+    Each call is on another file, so it is never the same call again (loop_detected)."""
+
+    FILES = ["samples/clean.py", "samples/login.py", "samples/injection.py", "samples/bandit_cases.py"]
 
     def __init__(self, clock, seconds):
         self.clock, self.seconds = clock, seconds
+        self.calls = 0
 
     def decide(self, state):
         self.clock[0] += self.seconds
-        return {"kind": "tool", "name": "analyze_code", "args": {"file_path": "samples/clean.py"}}
+        self.calls += 1
+        file_path = self.FILES[(self.calls - 1) % len(self.FILES)]
+        return {"kind": "tool", "name": "analyze_code", "args": {"file_path": file_path}}
 
 
 def test_agent_stops_when_the_deadline_passes(clock):

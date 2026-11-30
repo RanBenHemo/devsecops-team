@@ -16,6 +16,13 @@ class AlwaysToolModel(DecisionModel):
         return {"kind": "tool", "name": "analyze_code", "args": {"file_path": "samples/clean.py"}}
 
 
+class AlwaysFailingToolModel(DecisionModel):
+    """Asks for the same call again and again, but it fails, so it never counts as done."""
+
+    def decide(self, state):
+        return {"kind": "tool", "name": "analyze_code", "args": {"file_path": "samples/missing.py"}}
+
+
 class UnknownKindModel(DecisionModel):
     def decide(self, state):
         return {"kind": "dance"}
@@ -81,7 +88,7 @@ def test_trace_records_each_step():
 
 
 def test_model_that_always_calls_the_tool_runs_out_of_budget():
-    run = BaseAgent("pen_tester", AlwaysToolModel(), max_steps=4).run({"file_path": "x", "observations": []})
+    run = BaseAgent("pen_tester", AlwaysFailingToolModel(), max_steps=4).run({"file_path": "x", "observations": []})
 
     assert run["status"] == "budget_exhausted"
     assert len(run["trace"]) == 4

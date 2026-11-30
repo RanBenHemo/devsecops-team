@@ -8,7 +8,7 @@
 
 עיקרון מרכזי: **המודל בוחר, האפליקציה אוכפת.** המודל רק מחזיר פעולת JSON אחת בכל צעד
 (`tool`, `final` או `clarify`). האפליקציה בודקת כל פעולה לפני שהיא רצה, וכל ריצה נגמרת באחד
-הסטטוסים `final`, `clarify`, `budget_exhausted` או `invalid_action`.
+הסטטוסים `final`, `clarify`, `budget_exhausted`, `invalid_action` או `loop_detected` (אותה קריאה מוצלחת שוב).
 
 ## 1. הסוכנים, הספקים והכלים
 
@@ -182,6 +182,7 @@ flowchart LR
         deadline["deadline.py"]
         orchestrator["orchestrator.py<br/>(רק כאן LangGraph)"]
         reports["reports.py"]
+        trace_file["trace_file.py"]
     end
 
     subgraph AGENTS["agents/"]
@@ -212,12 +213,13 @@ flowchart LR
         workspace["workspace.py"]
         errors["errors.py<br/>(ToolError)"]
         apply_fixes["apply_fixes.py"]
-        mocks["mocks.py<br/>(MOCK, רק לטסטים)"]
+        mocks["mocks.py<br/>(MOCK, לטסטים ולהדגמה)"]
     end
 
     main --> config & deadline & pen_tester & developer & tester
     main --> llm_pen & llm_dev & llm_tst & scripted & workspace
     main --> orchestrator & reports & apply_fixes & contracts
+    main --> registry & mocks & trace_file & state
 
     orchestrator --> reports & registry & workspace & findings
     reports --> config & findings
@@ -245,7 +247,7 @@ flowchart LR
 
 `scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
 
-`tools/mocks.py` מיובא רק מהטסטים (ובשלב M6 גם מדגל ההדגמה `--simulate-transient`). אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
+`tools/mocks.py` מיובא רק מהטסטים ומ־`main.py`, בשביל דגל ההדגמה `--simulate-transient`. אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
 
 בתוך `samples/behavior/`, קובצי הטסט מייבאים את `behavior_helpers.py`, ו־`conftest.py` נותן להם fixtures.
 הם לא מייבאים אף מודול של הפרויקט: הם טוענים את הקוד הנבדק מהנתיב שב־`SAMPLE_UNDER_TEST`.
@@ -256,14 +258,15 @@ flowchart LR
 
 | קובץ | מה הוא עושה | בעלים |
 |---|---|---|
-| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. | ⚙️ |
+| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` יש גם `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
+| `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
 | `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). | ⚙️ |
 | `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). | ⚙️ |
 | `config.py` | כל ההגדרות: ספקים, מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
 | `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה), ‏`new_run_id()`, וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
-| `agents/base_agent.py` | לולאת הסוכן: שואל את המודל, מריץ כלים רק דרך ה־registry, ומסיים בסטטוס אחד. | ⚙️ |
+| `agents/base_agent.py` | לולאת הסוכן: שואל את המודל, מריץ כלים רק דרך ה־registry, ומסיים בסטטוס אחד. זוכר את הקריאות שהצליחו (`done_calls`), ועוצר ב־`loop_detected` כשאותה קריאה חוזרת. בסוף כל ריצה קורא ל־`on_end` עם הסטטוס. | ⚙️ |
 | `agents/pen_tester.py` | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. | 🔴 |
 | `agents/developer.py` | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. | 🔵 |
 | `agents/tester.py` | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. | 🟢 |
@@ -306,7 +309,8 @@ flowchart LR
 | `tests/tools/test_<tool>.py` | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
 | `tests/tools/test_mocks.py` | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
-| `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. | 🧪 |
+| `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
+| `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
@@ -342,6 +346,8 @@ flowchart LR
 | `docs/ARCHITECTURE.md` | המסמך הזה. | ⚙️ |
 | `docs/TOOLS.md` | טבלת החוזים וסכמות הקלט והפלט של כל כלי, באנגלית. נוצר מ־`tools/contracts.py`, ולא עורכים אותו ביד. | ⚙️ |
 | `docs/CHANGES.md` | השינויים מההצעה שאושרה, כל אחד עם הסיבה שלו (למשל P3 אחרי שלב M2). | ⚙️ |
+| `docs/traces/normal_run.json` | trace שמור של `review samples/login.py --model scripted`. נוצר בפקודה שב־README, וטסט בודק שהמבנה שלו זהה לריצה חדשה. | ⚙️ |
+| `docs/traces/transient_failure_run.json` | אותה ריצה עם `--simulate-transient run_bandit:1`: ב־`run_bandit` רואים ניסיון `timeout` ואז ניסיון שהצליח, והריצה ממשיכה עד הדוח. | ⚙️ |
 | `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
 
 ## 4. איך ריצה אחת עובדת
@@ -389,6 +395,10 @@ flowchart LR
 5. **`report`.** הכרטיסים נכתבים ל־`reports/login-<זמן>-<run_id>.json` ול־`.md`: קודם `needs_you`, אחר כך `ready`. אחר כך תיקיית הריצה ב־`.work/` נמחקת (אלא אם `--keep-work`).
 6. **אדם.** קורא את ה־`.md`, ואם הוא רוצה מריץ `main.py apply <json> --ids ...`. apply בודק שוב הכל יחד על עותק, ורק אז כותב.
 
+עם `--trace-out docs/traces/normal_run.json`, הריצה כותבת גם קובץ trace (‏`trace_file.py`): כותרת עם `run_id`, המודל ו־`simulate_transient`,
+ואחריה שורה לכל צומת בגרף (`graph`), לכל צעד של סוכן (`step`), לכל סוף של ריצת סוכן (`end`, עם הסטטוס) ולדוח (`report`).
+בצעד של כלי נשמרים הכלי, הארגומנטים, כל הניסיונות, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה. בקריאה שנדחתה הארגומנטים לא נשמרים.
+
 ## 5. מה האפליקציה אוכפת
 
 הכללים האלה נמצאים בקוד, לא ב־prompt, ולכן הם חלים גם כשהמודל לא מציית.
@@ -418,6 +428,10 @@ flowchart LR
   - הכשלים מוזרקים עם `tools/mocks.py`. הוא מחליף את הכלי ב־`registry.FUNCTIONS` רק לטסט אחד, והסוכן עדיין קורא לכלי בשם האמיתי שלו, דרך אותן בדיקות.
   - `pytest -q` משורש הפרויקט מריץ הכל: בלי רשת, בלי מפתח ובלי עלות.
 - **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה. אחר כך הסטטוס הוא `budget_exhausted`.
+- **זיהוי חזרה (`done_calls`, כמו בשיעור 4):** הסוכן זוכר את החתימה של כל קריאה שהצליחה: שם הכלי והארגומנטים, ממוינים לפי שם השדה.
+  - אותה קריאה שוב עוצרת את הריצה עם `loop_detected`, וה־`decision` הוא `rejected: loop_detected`. הכלי לא רץ שוב.
+  - קריאה שנכשלה לא נזכרת, ולכן המודל יכול לבקש אותה שוב.
+  - **סדר הבדיקות בכל צעד:** תקציב (לולאת ה־while) ← חזרה (`done_calls`) ← הרשאה וקלט (ה־registry) ← הרצה.
 - **pen_tester:**
   - אין `final` לפני ש־`analyze_code` ו־`run_bandit` רצו שניהם על הקובץ שבבדיקה. קריאה על קובץ אחר לא נחשבת.
   - אם אחד הכלים נכשל, התוצאה היא `input_error` בלי ממצאים.
@@ -515,7 +529,10 @@ flowchart LR
 - **`read_snippet` מקצר ולא מסרב.** טווח ארוך מ־60 שורות, או שעובר את סוף הקובץ, מוחזר מקוצר. רק start_line מחוץ לקובץ או end_line < start_line נחסמים.
 - **החוזה של apply בודק רק את הצורה של המזהים.** אם כרטיס קיים בדוח ואם הוא `ready` נבדק אחר כך, ב־`apply_report`, אחרי שהדוח נקרא.
   גם נתיב הדוח לא חייב להיות בתוך הפרויקט, כי apply רק קורא אותו.
-- **עדיין אין קובצי trace.** הדמו במחברת מדפיס את ה־trace מ־stderr (`--trace`). קובצי trace שמורים יגיעו בשלב M6.
+- **קובץ ה־trace שומר רק סיכום של כל תוצאה.** ערכים כמו פלט של pytest או קטע קוד לא נכתבים, כי הם יכולים להכיל נתיבים מחוץ לפרויקט. כדי לראות אותם צריך את `--trace`.
+- **שני קובצי ה־trace השמורים הם של המודל המדומה (scripted) בלבד.** trace של מודל אמיתי משתנה בכל הרצה, ולכן לא נשמר ולא נבדק בטסט.
+- **הכשל ב־`transient_failure_run.json` מדומה.** הוא MOCK מ־`tools/mocks.py` ולא timeout אמיתי של Bandit, ולכן ה־`latency_ms` של הניסיון שנכשל קרוב ל־0.
+- **זיהוי חזרה בודק רק התאמה מדויקת.** קריאה עם ארגומנט שונה במעט (למשל שורה אחת אחרת ב־`read_snippet`) לא נחשבת חזרה, ונעצרת רק בתקציב הצעדים.
 
 ## 7. מפת דרכים (Roadmap)
 

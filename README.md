@@ -170,7 +170,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv/bin/python main.py review samples/login.py --model llm --trace
 ```
 
-התוצאה היא כרטיסי החלטה ב־`reports/<file>-<זמן>.json` וב־`.md` (התיקייה לא נכנסת ל־git).
+התוצאה היא כרטיסי החלטה ב־`reports/<file>-<זמן>-<run_id>.json` וב־`.md` (התיקייה לא נכנסת ל־git).
 כרטיסי `needs_you` מופיעים קודם, ואחריהם כרטיסי `ready`. כל כרטיס כולל:
 - הבעיה, ותוצאת טסט ה־attack לפני ואחרי.
 - ה־diff והבדיקות.
@@ -209,6 +209,33 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 אחרי 2 שניות ואחרי 6 שניות. אם השרת שולח `Retry-After` בשניות, היא מחכה לפיו (עד 20 שניות).
 שגיאות כמו 400/401/403/404 לא חוזרות על עצמן. ל־Gemini יש גם מרווח של 4 שניות לפחות בין בקשות
 (`MIN_REQUEST_INTERVAL` ב־`config.py`). כל ניסיון חוזר נרשם ב־trace (מספר הניסיון והסטטוס בלבד).
+
+## שחזור ה־traces (Reproduce the traces)
+
+`--trace-out <path>` כותב את ה־trace של ריצת `review` לקובץ JSON: ה־`run_id`, סוג המודל, ושורה לכל צעד
+(הפעולה, הכלי, הארגומנטים, כל ניסיון, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה), לכל סוף ריצה של סוכן
+(הסטטוס) ולסוף הריצה (סטטוס הדוח). בכל שורה יש `run_id`. אין בקובץ מפתחות, ואין נתיבים מחוץ לפרויקט.
+
+`--simulate-transient <tool>:<n>` הוא **MOCK לדמו בלבד**: הכלי נכשל בשגיאה זמנית (`timeout`) ב־`n` הניסיונות
+הראשונים שלו, ואז הכלי האמיתי רץ (`tools/mocks.py`). הסוכנים לא יודעים על זה, והקריאה עוברת את כל הבדיקות הרגילות.
+
+שתי הפקודות שיצרו את הקבצים ב־`docs/traces/`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
+.venv\Scripts\python.exe main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+
+# Linux
+.venv/bin/python main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
+.venv/bin/python main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+```
+
+ב־`transient_failure_run.json` רואים שב־`run_bandit` ניסיון 1 נכשל ב־`timeout`, ניסיון 2 הצליח, והריצה ממשיכה עד הסוף.
+הניסיון שנכשל עלה צעד, ולכן הצעד הבא של ה־pen_tester הוא 4 ולא 3. קוד היציאה הוא 1, כי יש ממצאים אמיתיים.
+
+הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שתי הפקודות מחדש
+ומשווה את המבנה (סטטוסים, כלים וניסיונות) לקבצים השמורים, כך שהם לא יכולים להתרחק מהקוד.
 
 ## הרצת הטסטים
 
