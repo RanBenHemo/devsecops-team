@@ -96,3 +96,9 @@ class LLMDecisionModel(DecisionModel):
 
     def request_count(self):
         return getattr(self.client, "requests", 0)
+
+    def start_run(self):
+        # The request count (and its cap) is per run, even when the same model object is reused.
+        if hasattr(self.client, "requests"):
+            self.client.requests = 0
+        self.extra_objects = 0

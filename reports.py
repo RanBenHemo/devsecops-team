@@ -1,7 +1,8 @@
 """Decision cards for main.py review: one card per real finding, for a human.
 
-The report is written twice: reports/<file>-<timestamp>.json (read by apply)
-and .md (read by a person). Cards that need a human come first, then the
+The report is written twice: reports/<file>-<timestamp>-<run_id>.json (read by
+apply) and .md (read by a person). It is the only thing kept after a run, and
+no model ever reads it back. Cards that need a human come first, then the
 ready ones. The report keeps the sha256 of the original file, so apply can
 refuse if the file changed since the review.
 """
@@ -85,9 +86,10 @@ def _look_here(status, attack_before, checks, verification, notes, partial=False
     return items
 
 
-def build_report(file_path, sha256, cards, not_done, stop_reason, status, model_requests):
+def build_report(file_path, sha256, cards, not_done, stop_reason, status, model_requests, run_id=None):
     ordered = sorted(cards, key=lambda card: (STATUS_ORDER[card["status"]], card["id"]))
     return {
+        "run_id": run_id,
         "file": file_path,
         "sha256": sha256,
         "created": datetime.now().isoformat(timespec="seconds"),
@@ -104,6 +106,8 @@ def write_report(report):
     folder = Path(config.REPORTS_DIR)
     folder.mkdir(parents=True, exist_ok=True)
     base = f"{Path(report['file']).stem}-{datetime.now():%Y%m%d-%H%M%S}"
+    if report.get("run_id"):
+        base += f"-{report['run_id']}"  # each run's files carry its run id
     stem, number = base, 1
     while (folder / f"{stem}.json").exists():  # two reviews in the same second
         number += 1
@@ -129,6 +133,7 @@ def render_markdown(report, json_path="<report .json>"):
         f"# דוח בדיקה: `{report['file']}`",
         "",
         f"- נוצר: {report['created']}",
+        f"- מזהה ריצה (run_id): `{report.get('run_id')}`",
         f"- sha256 של הקובץ המקורי: `{report['sha256']}`",
         f"- מצב: {report['status']}",
     ]

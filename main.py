@@ -31,6 +31,7 @@ from models.llm_pen_tester import LLMPenTesterModel
 from models.llm_tester import LLMTesterModel
 from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedTesterModel
 from reports import write_report
+from state import new_run_id
 from tools.apply_fixes import apply_report
 from tools.contracts import validate_input
 from tools.workspace import remove_stale_copies
@@ -74,23 +75,24 @@ def review_command(argv):
     models = MODELS[args.model]
     deadline = Deadline(config.REVIEW_DEADLINE_SECONDS)
     remove_stale_copies()
+    run_id = new_run_id()  # made by the application; every trace line, copy folder and report file carries it
 
     def prepare(agent):
         agent.deadline = deadline
         if args.trace:
-            agent.on_step = print_step
+            agent.on_step = lambda name, finding_id, entry: print_step(name, finding_id, entry, run_id)
         return agent
 
     orchestrator = Orchestrator(prepare(PenTester(models["pen_tester"]())), prepare(Developer(models["developer"]())),
                                 prepare(Tester(models["tester"]())), deadline, args.keep_work,
-                                on_event=print_event if args.trace else None)
-    state = orchestrator.review(args.file_path)
+                                on_event=(lambda event: print_event(event, run_id)) if args.trace else None)
+    state = orchestrator.review(args.file_path, run_id)
     report = state["final_report"]
     files = write_report(report)
 
     print(json.dumps({"report_files": files, **report}, indent=2, ensure_ascii=False))
     if args.trace:
-        print(json.dumps(state["runs"], indent=2, ensure_ascii=False), file=sys.stderr)
+        print(json.dumps({"run_id": run_id, **state["runs"]}, indent=2, ensure_ascii=False), file=sys.stderr)
     if report["status"] in ("error", "partial") or deadline.hit:
         return 2
     return 1 if report["cards"] else 0
@@ -184,14 +186,18 @@ def single_pass(argv):
     return code
 
 
-def print_event(event):
-    """With --trace, print each graph node as it starts (review only)."""
-    print(TRACE_PREFIX + json.dumps(event, ensure_ascii=False), file=sys.stderr, flush=True)
+def print_event(event, run_id=None):
+    """With --trace, print each graph node as it starts (review only), with the run id."""
+    line = {"run_id": run_id, **event}
+    print(TRACE_PREFIX + json.dumps(line, ensure_ascii=False), file=sys.stderr, flush=True)
 
 
-def print_step(agent, finding_id, entry):
-    """With --trace, print each step to stderr as soon as it happens, on one line."""
+def print_step(agent, finding_id, entry, run_id=None):
+    """With --trace, print each step to stderr as soon as it happens, on one line.
+    A review line starts with its run id; the older single pass has none."""
     line = {"agent": agent, "finding_id": finding_id, **entry}
+    if run_id is not None:
+        line = {"run_id": run_id, **line}
     print(TRACE_PREFIX + json.dumps(line, ensure_ascii=False), file=sys.stderr, flush=True)
 
 

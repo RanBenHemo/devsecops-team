@@ -1,11 +1,15 @@
 """Patched copies for the tester. Application code: the model cannot call these.
 
 The application (not the model) applies a proposal to a copy in a fresh folder
-WORK_DIR/run-<id>/, next to a meta.json that says what was changed. The
-original file is never written. After the run the application removes only its
-own run folder, and only after checking that it is inside WORK_DIR. On start
-it also removes run folders left over from a run that was stopped (older than
-STALE_RUN_SECONDS), with the same checks.
+run-<id>/, next to a meta.json that says what was changed. The original file is
+never written. After each check the application removes only that copy folder,
+and only after checking where it is. On start it also removes folders left over
+from a run that was stopped (older than STALE_RUN_SECONDS), with the same checks.
+
+During a review run (start_run ... end_run) the copies live in that run's own
+folder, WORK_DIR/<run_id>/run-<id>/, and a copy_id is looked up only there: one
+run can never reach the copies of another run. Outside a review run (the older
+single pass, apply) the copies live directly in WORK_DIR.
 """
 
 import json
@@ -16,11 +20,40 @@ import uuid
 from pathlib import Path
 
 import config
+from state import RUN_ID
 from tools.findings import rule_names
 from tools.patch_tools import apply_changes
 
 COPY_ID = re.compile(r"^run-[0-9a-f]{8}$")
 META_FILE = "meta.json"
+
+# The review run whose copies are made now, set by the orchestrator. None outside a review run.
+_current_run = {"run_id": None}
+
+
+def start_run(run_id):
+    """From now on, copies go to (and are looked up in) WORK_DIR/<run_id>/ only."""
+    if not isinstance(run_id, str) or not RUN_ID.match(run_id):
+        raise ValueError("run_id must be 8 hex characters")
+    _current_run["run_id"] = run_id
+
+
+def end_run(keep_work=False):
+    """End the review run. Its folder is removed unless keep_work (each copy was already removed)."""
+    folder = run_folder()
+    _current_run["run_id"] = None
+    if not keep_work and folder != Path(config.WORK_DIR) and folder.is_dir():
+        shutil.rmtree(folder)
+
+
+def current_run_id():
+    return _current_run["run_id"]
+
+
+def run_folder():
+    """Where copies live now: WORK_DIR/<run_id> during a review run, else WORK_DIR."""
+    run_id = _current_run["run_id"]
+    return Path(config.WORK_DIR) / run_id if run_id else Path(config.WORK_DIR)
 
 
 def create_copy(file_path, finding, proposal):
@@ -67,7 +100,7 @@ def create_combined_copy(file_path, fixes, rules=None):
         delta += new_count - (end - start + 1)
 
     copy_id = f"run-{uuid.uuid4().hex[:8]}"
-    folder = Path(config.WORK_DIR) / copy_id
+    folder = run_folder() / copy_id
     folder.mkdir(parents=True)
     (folder / source.name).write_text(text, encoding="utf-8", newline="")
     meta = {
@@ -89,12 +122,12 @@ def resolve_in_project(file_path):
 
 
 def copy_folder(copy_id):
-    """The run folder of copy_id, or None if it is not a run folder inside WORK_DIR."""
+    """The folder of copy_id, or None if it is not a copy folder of the current run (or of WORK_DIR)."""
     if not isinstance(copy_id, str) or not COPY_ID.match(copy_id):
         return None
-    work_dir = Path(config.WORK_DIR).resolve()
-    folder = (work_dir / copy_id).resolve()
-    if folder.parent != work_dir or not folder.is_dir():
+    parent = run_folder().resolve()
+    folder = (parent / copy_id).resolve()
+    if folder.parent != parent or not folder.is_dir():
         return None
     return folder
 
@@ -107,7 +140,7 @@ def read_meta(copy_id):
 
 
 def remove_copy(copy_id):
-    """Delete the run folder of copy_id. Refuses anything that is not a run folder inside WORK_DIR."""
+    """Delete the folder of copy_id. Refuses anything that copy_folder does not accept."""
     folder = copy_folder(copy_id)
     if folder is None:
         return False
@@ -116,16 +149,17 @@ def remove_copy(copy_id):
 
 
 def remove_stale_copies(max_age=None):
-    """Remove run folders in WORK_DIR older than max_age seconds. Returns their names."""
+    """Remove copy folders (run-<id>) and review run folders (<run_id>) in WORK_DIR
+    older than max_age seconds. Returns their names. Nothing else is touched."""
     max_age = config.STALE_RUN_SECONDS if max_age is None else max_age
-    work_dir = Path(config.WORK_DIR)
+    work_dir = Path(config.WORK_DIR).resolve()
     if not work_dir.is_dir():
         return []
     cutoff = time.time() - max_age
     removed = []
     for path in sorted(work_dir.iterdir()):
-        # copy_folder applies the same checks as the normal cleanup: name run-<id>, inside WORK_DIR.
-        if copy_folder(path.name) is not None and path.stat().st_mtime < cutoff:
-            remove_copy(path.name)
+        ours = COPY_ID.match(path.name) or RUN_ID.match(path.name)
+        if ours and path.is_dir() and path.resolve().parent == work_dir and path.stat().st_mtime < cutoff:
+            shutil.rmtree(path)
             removed.append(path.name)
     return removed
