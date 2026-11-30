@@ -152,7 +152,7 @@ GEMINI_API_KEY=המפתח-שלכם
 OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
-אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `cohere/north-mini-code:free`).
+אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `nvidia/nemotron-3-ultra-550b-a55b:free`). מודלים חינמיים ב־OpenRouter נעלמים מדי פעם, ואז מקבלים 404 וצריך לבחור מודל אחר.
 בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום.
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
@@ -236,6 +236,38 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 
 הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שתי הפקודות מחדש
 ומשווה את המבנה (סטטוסים, כלים וניסיונות) לקבצים השמורים, כך שהם לא יכולים להתרחק מהקוד.
+
+קובץ שלישי, `docs/traces/normal_run_llm.json`, הוא **ריצה של מודל אמיתי** (צריך מפתחות ב־`.env`). הכותרת שלו אומרת את זה,
+ואין לו טסט, כי מודל אמיתי יכול לקחת צעדים אחרים בכל ריצה. בריצה השמורה כל שלושת הסוכנים עבדו, והדוח `complete`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
+
+# Linux
+.venv/bin/python main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
+```
+
+## השוואת הקשר: full מול reduced
+
+`--context full|reduced` קובע כמה הקשר pen_tester עם מודל אמיתי מקבל (ברירת מחדל: `full`):
+- `full`: כל הצעדים הקודמים וכל הקובץ;
+- `reduced`: רק הצעד האחרון, ו־±5 שורות סביב כל ממצא.
+
+הניסוי שואל אם הממצא בשורה 24 של `samples/context_far.py` אמיתי. הוא שומר כמה הודעות ותווים נשלחו, את ה־verdict, אם הוא נכון,
+ואילו שורות המודל לא ראה. ‏`--model llm` כותב ל־`docs/context_comparison.json`, ו־`--model scripted` (בלי מפתח, רק גדלים) ל־`docs/context_comparison_scripted.json`:
+
+```
+# Windows
+.venv\Scripts\python.exe experiments/context_compare.py --model llm --runs 3
+.venv\Scripts\python.exe experiments/context_compare.py --model scripted
+
+# Linux
+.venv/bin/python experiments/context_compare.py --model llm --runs 3
+.venv/bin/python experiments/context_compare.py --model scripted
+```
+
+התוצאות של הריצה האמיתית מופיעות ב־`docs/ARCHITECTURE.md`, סעיף 1ד.
 
 ## הרצת הטסטים
 

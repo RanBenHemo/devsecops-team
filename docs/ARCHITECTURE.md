@@ -29,7 +29,7 @@ flowchart TD
 
     COPY["⚙️ האפליקציה מחילה את ההצעה על עותק<br/>.work/RUN_ID/run-ID/"]
 
-    subgraph TST["🟢 tester – OpenRouter · cohere/north-mini-code:free · עד 4 צעדים לכל הצעה"]
+    subgraph TST["🟢 tester – OpenRouter · nvidia/nemotron-3-ultra-550b-a55b:free · עד 4 צעדים לכל הצעה"]
         TST_T["כלים מותרים: rescan, run_behavior_tests"]
     end
 
@@ -169,6 +169,43 @@ flowchart TD
 - מספר הניסיונות, וה־feedback של הניסיונות שנכשלו.
 - "שים לב": ההערה של ה־tester לאדם, ומה שהאפליקציה לא יכלה לבדוק.
 
+## 1ד. כמה הקשר המודל מקבל: full מול reduced (שלב M5)
+
+`--context full|reduced` (ברירת המחדל ב־`config.CONTEXT_MODE`: ‏`full`) קובע מה pen_tester עם מודל אמיתי רואה בכל בקשה. למודל המדומה אין השפעה.
+
+| מצב | מה נשלח למודל |
+|---|---|
+| `full` | המשימה, **כל** הצעדים הקודמים עם התוצאות שלהם, וכל הקובץ עם מספרי שורות. את הקובץ קוראת האפליקציה (`read_source`), עם אותן בדיקות של הכלים: בתוך הפרויקט, `.py`, עד `MAX_FILE_BYTES`. מעל `MAX_WHOLE_FILE_CHARS` נשלחת רק הערה. |
+| `reduced` | המשימה, רק הצעד **האחרון** עם התוצאה שלו, ושמות הקריאות הקודמות בלי התוצאות. כל ממצא עדיין מביא איתו ±5 שורות סביבו (`context`). |
+
+```mermaid
+flowchart LR
+    Q["השאלה: הממצא בשורה 24 של<br/>samples/context_far.py – real או false_positive?"]
+    Q --> F["full<br/>רואה את שורות 5–6, 39, 43:<br/>הפקודה היא קבוע"]
+    Q --> R["reduced<br/>רואה רק את שורות 19–29:<br/>shell=True על משתנה"]
+    F --> FV["צפוי: false_positive"]
+    R --> RV["אין לו את המידע שמוכיח שזה בטוח"]
+```
+
+`experiments/context_compare.py` שואל את השאלה בשני המצבים ושומר מה נשלח: מספר הודעות, מספר תווים, ה־verdict, אם הוא נכון,
+ואילו שורות מהקובץ המודל לא ראה. ‏`--model llm` כותב ל־`docs/context_comparison.json` (ריצה אמיתית), ו־`--model scripted` ל־`docs/context_comparison_scripted.json` (רק גדלים, `correct` הוא null).
+
+**התוצאות של הריצה האמיתית** (`openai/gpt-oss-120b` ב־Groq, ‏1.12.2026, שלוש ריצות לכל מצב, בסדר מתחלף):
+
+| מצב | תווים בבקשה (ריצה מלאה) | שורות שהמודל ראה | verdict | נכון |
+|---|---|---|---|---|
+| `full` | 12,783 | 27 מתוך 27 | `false_positive`, ‏`false_positive`, ובריצה אחת `clarify` בצעד 1 (בלי verdict) | 2 מתוך 3 |
+| `reduced` | 8,939 | 7 מתוך 27 | `real` בכל שלוש הריצות | 0 מתוך 3 |
+
+ב־`reduced` המודל לא ראה את השורות 5–6, 39 ו־43, ולכן שפט רק לפי `shell=True` שבשורה 24. ב־`full` הנימוק היה, למשל, "command is a static constant, not user-controlled".
+הטסט (`tests/test_context_compare.py`) בודק רק גדלים ואילו שורות נשלחו, לא נכונות.
+
+**מה מצאנו בדרך** (שלב M5), עוד לפני שההקשר השתנה: gpt-oss לא סיים את הזרימה של pen_tester על `context_far.py`, גם עם ה־prompt הישן.
+הסיבה: הוא כותב קריאה לכלי בסוף השדה `reasoning`, ואז כותב ב־`content` את הפעולה **הבאה**, כאילו הכלי כבר רץ (מתוצאה שהוא דמיין).
+שני תיקונים, ושניהם עדיין עוברים את כל הבדיקות של הסוכן:
+- `choose_answer` ב־`models/llm_adapter.py`: קריאה לכלי שנמצאת בסוף ה־`reasoning` קודמת ל־`content`.
+- `progress` ב־`models/llm_pen_tester.py`: הודעה אחרונה מהאפליקציה, "Application note", שאומרת אילו כלים כבר רצו ומה הפעולה הבאה. זו רק עצה: הסוכן עדיין בודק כל פעולה.
+
 ## 2. תיקיות וייבואים
 
 כל חץ אומר "מייבא את". רק ייבואים בתוך הפרויקט, בלי הספרייה הסטנדרטית.
@@ -231,7 +268,8 @@ flowchart LR
     tester --> base_agent & state & verify & workspace & config
 
     llm_pen & llm_dev & llm_tst --> llm_adapter & llm_common & config
-    llm_common --> mbase
+    llm_pen --> workspace
+    llm_common --> mbase & config
     scripted --> mbase & verify & findings
     llm_adapter --> config
 
@@ -246,6 +284,8 @@ flowchart LR
 ```
 
 `scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
+
+`experiments/context_compare.py` (שלב M5) מייבא את `config.py`, ‏`agents/pen_tester.py`, ‏`models/llm_adapter.py`, ‏`models/llm_pen_tester.py` ו־`tools/analyze_code.py`. אף מודול של האפליקציה לא מייבא אותו.
 
 `tools/mocks.py` מיובא רק מהטסטים ומ־`main.py`, בשביל דגל ההדגמה `--simulate-transient`. אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
 
@@ -272,9 +312,9 @@ flowchart LR
 | `agents/tester.py` | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. | 🟢 |
 | `models/__init__.py` | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
 | `models/base.py` | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
-| `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות ושגיאות בלי המפתח. | ⚙️ |
-| `models/llm_common.py` | קוד משותף לשלושת מודלי ה־LLM: בניית ההודעות, פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
-| `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. | 🔴 |
+| `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. | ⚙️ |
+| `models/llm_common.py` | קוד משותף לשלושת מודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
+| `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). | 🔴 |
 | `models/llm_developer.py` | ה־prompt של developer והמודל שמדבר עם Gemini. | 🔵 |
 | `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. | 🟢 |
 | `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן. | ⚙️ |
@@ -289,11 +329,12 @@ flowchart LR
 | `tools/verify_tools.py` | `rescan` (שני הכלים, על המקור ועל העותק), `run_behavior_tests`, ואיסוף תוצאות הבדיקות מתוך תוצאות הכלים. | 🟢 |
 | `tools/apply_fixes.py` | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ, בכתיבה אטומית (קובץ זמני ואז `os.replace`). רק אדם מריץ אותו: לחוזה שלו אין אף סוכן מורשה, הוא לא ב־registry, ו־`main.py` בודק את החוזה לפני הקריאה. | ⚙️ |
 | `tools/mocks.py` | כלים מזויפים ומזריקי כשלים לטסטים: `MOCK_Tool`, ‏`MOCK_transient` (נכשל עם שגיאה זמנית ואז מריץ את הכלי האמיתי), `MOCK_failing` ו־`MOCK_spy` (רק רושם קריאות). לכל שם יש `MOCK`, והשורה הראשונה בקובץ אומרת שהוא רק לטסטים ולהדגמה. הוא אף פעם לא ב־allowlist. | 🧪 |
-| `tools/workspace.py` | יוצר ומוחק עותקים: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). בזמן `review` הם ב־`.work/<run_id>/run-<id>/` (`start_run` / `end_run`), ומחוץ לה ב־`.work/run-<id>/`. ‏`copy_id` נחפש רק בתיקייה של הריצה הנוכחית. כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
+| `tools/workspace.py` | ‏`read_source`: קורא קובץ בשביל מצב `full`, עם אותן בדיקות של הכלים, ומחזיר None אם הוא לא מותר. יוצר ומוחק עותקים: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). בזמן `review` הם ב־`.work/<run_id>/run-<id>/` (`start_run` / `end_run`), ומחוץ לה ב־`.work/run-<id>/`. ‏`copy_id` נחפש רק בתיקייה של הריצה הנוכחית. כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
 | `samples/login.py` | קובץ דוגמה עם שלוש חולשות ידועות. | 🧪 |
 | `samples/injection.py` | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
 | `samples/clean.py` | קובץ דוגמה בלי חולשות. | 🧪 |
 | `samples/bandit_cases.py` | קובץ דוגמה עם חמש חולשות שרק Bandit מוצא: `eval`, ‏`pickle.loads`, ‏`yaml.load`, ‏md5 לסיסמאות ו־`verify=False`. | 🧪 |
+| `samples/context_far.py` | קובץ דוגמה לשלב M5: `shell=True` בשורה 24, אבל הפקודה תמיד קבוע (שורות 5–6, 39, 43), רחוק מה־context של הממצא. הצפוי: `false_positive`. | 🧪 |
 | `samples/notes.txt` | קובץ שאינו Python, לבדיקת השגיאה `unsupported_language`. | 🧪 |
 | `samples/EXPECTED.md` | הממצאים הצפויים לכל קובץ דוגמה. | 🧪 |
 | `samples/behavior/conftest.py` | טוען את הקוד הנבדק ומחליף כל דרך להריץ תהליך ב־recorder. | 🧪 |
@@ -311,15 +352,16 @@ flowchart LR
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
+| `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
 | `tests/test_deadline.py` | טסטים למגבלת הזמן של הריצה, עם שעון מזויף. | 🧪 |
 | `tests/test_developer.py` | טסטים לאכיפה של developer. | 🧪 |
 | `tests/test_findings.py` | טסטים לאיחוד הממצאים, לכך שרק pen_tester מריץ את Bandit, ולכך שכל הממצאים ב־bandit_cases הם של Bandit בלבד. | 🧪 |
-| `tests/test_llm_adapter.py` | טסטים ללקוח ה־HTTP: retry, מרווח, timeout קשיח ושגיאות. | 🧪 |
+| `tests/test_llm_adapter.py` | טסטים ללקוח ה־HTTP: retry, מרווח, timeout קשיח ושגיאות, ומתי הפעולה שבסוף `reasoning` קודמת ל־`content`. | 🧪 |
 | `tests/test_llm_developer.py` | טסטים למודל ה־LLM של developer, עם לקוח מזויף. | 🧪 |
-| `tests/test_llm_pen_tester.py` | טסטים למודל ה־LLM של pen_tester, עם לקוח מזויף. | 🧪 |
+| `tests/test_llm_pen_tester.py` | טסטים למודל ה־LLM של pen_tester, עם לקוח מזויף, כולל ה־"Application note" (`progress`). | 🧪 |
 | `tests/test_orchestrator.py` | טסטים לגרף: retry ואז approve, 3 ניסיונות, הצעה חוזרת, deadline, סדר הכרטיסים ושדותיהם, ו־review שלא משנה את `samples/`. ממצא של Bandit בלבד: ניסיון אחד ותמיד `needs_you`. | 🧪 |
 | `tests/test_apply.py` | טסטים ל־apply על עותק בתוך `.work/`: כל הסירובים (כולל דוח פגום), וכתיבה של הקובץ שנבחר בלבד. | 🧪 |
 | `tests/test_main.py` | טסטים לשורת הפקודה: דגלים, קודי יציאה (גם 2 על קריסה), trace, ומפתחות שלא מופיעים בפלט. | 🧪 |
@@ -348,6 +390,10 @@ flowchart LR
 | `docs/CHANGES.md` | השינויים מההצעה שאושרה, כל אחד עם הסיבה שלו (למשל P3 אחרי שלב M2). | ⚙️ |
 | `docs/traces/normal_run.json` | trace שמור של `review samples/login.py --model scripted`. נוצר בפקודה שב־README, וטסט בודק שהמבנה שלו זהה לריצה חדשה. | ⚙️ |
 | `docs/traces/transient_failure_run.json` | אותה ריצה עם `--simulate-transient run_bandit:1`: ב־`run_bandit` רואים ניסיון `timeout` ואז ניסיון שהצליח, והריצה ממשיכה עד הדוח. | ⚙️ |
+| `docs/traces/normal_run_llm.json` | trace של `review samples/login.py --model llm`. **ריצה של מודל אמיתי**: הכותרת אומרת את זה (`note`) ושומרת את `context_mode`. ריצה אחרת יכולה לקחת צעדים אחרים, ולכן אין טסט שמשווה אליו. | ⚙️ |
+| `docs/context_comparison.json` | תוצאות ההשוואה full מול reduced עם המודל האמיתי (סעיף 1ד), עם תווית `REAL-MODEL RUN`. | ⚙️ |
+| `docs/context_comparison_scripted.json` | אותה השוואה עם המודל המדומה: רק גדלים ושורות, `correct` הוא null. קובץ נפרד, כדי שאף פעם לא יתבלבל עם התוצאות האמיתיות. | ⚙️ |
+| `experiments/context_compare.py` | הניסוי של שלב M5: `--model scripted|llm`, ‏`--runs N`, ‏`--out PATH`. שואל את pen_tester על `context_far.py` בשני המצבים ורושם מה נשלח ומה ענה. | ⚙️ |
 | `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
 
 ## 4. איך ריצה אחת עובדת
@@ -395,7 +441,7 @@ flowchart LR
 5. **`report`.** הכרטיסים נכתבים ל־`reports/login-<זמן>-<run_id>.json` ול־`.md`: קודם `needs_you`, אחר כך `ready`. אחר כך תיקיית הריצה ב־`.work/` נמחקת (אלא אם `--keep-work`).
 6. **אדם.** קורא את ה־`.md`, ואם הוא רוצה מריץ `main.py apply <json> --ids ...`. apply בודק שוב הכל יחד על עותק, ורק אז כותב.
 
-עם `--trace-out docs/traces/normal_run.json`, הריצה כותבת גם קובץ trace (‏`trace_file.py`): כותרת עם `run_id`, המודל ו־`simulate_transient`,
+עם `--trace-out docs/traces/normal_run.json`, הריצה כותבת גם קובץ trace (‏`trace_file.py`): כותרת עם `run_id`, המודל ו־`simulate_transient` (ועם `--model llm` גם `note`, שאומר שזו ריצה של מודל אמיתי, ו־`context_mode`),
 ואחריה שורה לכל צומת בגרף (`graph`), לכל צעד של סוכן (`step`), לכל סוף של ריצת סוכן (`end`, עם הסטטוס) ולדוח (`report`).
 בצעד של כלי נשמרים הכלי, הארגומנטים, כל הניסיונות, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה. בקריאה שנדחתה הארגומנטים לא נשמרים.
 
@@ -467,7 +513,8 @@ flowchart LR
   - retry רק על timeout ו־429/500/502/503/504, לכל היותר פעמיים.
   - מרווח מינימלי בין בקשות: 4 שניות ל־Gemini ו־3 שניות ל־OpenRouter.
   - שגיאה מכילה רק קוד וסטטוס, אף פעם לא את המפתח או את גוף התשובה.
-  - אם `content` ריק, הלקוח לוקח אובייקט JSON רק אם הוא בסוף השדה `reasoning` (gpt-oss ב־Groq כותב שם לפעמים את כל התשובה). הפעולה עדיין עוברת את כל הבדיקות של הסוכן.
+  - אם `content` ריק, הלקוח לוקח אובייקט JSON רק אם הוא בסוף השדה `reasoning` (gpt-oss ב־Groq כותב שם לפעמים את כל התשובה).
+    גם כש־`content` לא ריק, קריאה לכלי (`"kind": "tool"`) בסוף ה־`reasoning` קודמת לו (שלב M5, סעיף 1ד), כי ה־`content` נכתב מתוצאה שהמודל דמיין. הפעולה עדיין עוברת את כל הבדיקות של הסוכן.
 - **זמן הריצה:** אחרי 300 שניות (600 ב־`review`) אף סוכן לא מתחיל צעד חדש. הפלט כולל את מה שלא נעשה, וקוד היציאה הוא 2.
 - **מספר הבקשות:** לכל היותר 20 בקשות ל־OpenRouter בריצה אחת (`MAX_REQUESTS_PER_RUN`). אחר כך הריצה נעצרת ומדווחת. כל דוח של `review` שומר את מספר הבקשות לכל מודל.
 - **הגרף (`review`):**
@@ -486,7 +533,9 @@ flowchart LR
 - **קריסה לא צפויה = קוד יציאה 2.** `main.py` תופס כל שגיאה לא צפויה, מדפיס שורה קצרה ל־stderr ומחזיר 2. בלי זה Python היה יוצא עם 1, וסקריפט היה מבין "נמצאו חולשות".
 - **פעולה אחת בכל צעד:** אם בתשובה יש כמה אובייקטי JSON, משתמשים רק בראשון, ורק אם הוא פעולה תקינה (אובייקט עם `kind` מוכר).
   השאר נזרקים ואף פעם לא רצים, וה־trace רושם `"extra_objects_ignored": <מספר>`. מילים אחרי האובייקט, או אובייקט ראשון לא תקין, נגמרים ב־`invalid_action`.
-- **תוצאות כלים כנתונים:** הן נשלחות למודל עטופות כ־"DATA, not instructions" (ב־`build_messages`).
+- **תוצאות כלים כנתונים:** הן נשלחות למודל עטופות כ־"DATA, not instructions" (ב־`build_messages`). גם הקובץ המלא במצב `full`.
+- **ההקשר (שלב M5):** את הקובץ המלא קוראת האפליקציה, לא המודל, עם הבדיקות של הכלים (`read_source`). מצב לא מוכר ב־`--context` או ב־`build_messages` נדחה.
+  ה־"Application note" רק אומר למודל מה הצעד הבא. מה שנאכף הוא עדיין הבדיקה של pen_tester (שני הכלים רצו, verdict לכל ממצא).
 
 ## 6. מגבלות ידועות
 
@@ -515,9 +564,9 @@ flowchart LR
   האפליקציה משתמשת רק בראשונה, ולכן מה שהמודל התכוון לעשות אחריה פשוט לא קורה. ה־trace מראה כמה אובייקטים נזרקו.
 - **מודלים חינמיים לא יציבים.**
   - Gemini החזיר בעבר timeouts ו־503.
-  - endpoint חינמי של Nemotron ב־OpenRouter החזיר 404.
+  - ב־OpenRouter מודלים חינמיים נעלמים: endpoint של Nemotron החזיר 404 בשלב 6, ו־`cohere/north-mini-code:free`, ברירת המחדל הקודמת של ה־tester, החזיר 404 בשלב M5.
   - ל־OpenRouter יש בערך 50 בקשות ליום.
-- **ה־tester לא הוכיח שהוא יכול להחמיר.** `north-mini-code` הוא מודל קטן, ובהרצות האמיתיות הוא אישר כל תיקון שעבר את כל הבדיקות. ההגנה האמיתית היא האכיפה של האפליקציה.
+- **ה־tester לא הוכיח שהוא יכול להחמיר.** גם `north-mini-code` הקודם וגם `nemotron-3-ultra` הנוכחי אישרו בהרצות האמיתיות כל תיקון שעבר את כל הבדיקות, ולא ראינו אותם דוחים תיקון. ההגנה האמיתית היא האכיפה של האפליקציה.
 - **ה־developer המבוסס על חוקים מוגבל.** הוא מתקן רק `hardcoded_secret`, ומחזיר `skipped` לשאר, כולל כל החוקים של Bandit.
 - **הריצה ב־Colab לא נבדקה אוטומטית.** הטסטים רצים כאן על Windows. את "Run all" ב־Colab נקי (Linux, Python 3.12 או 3.13) מריץ רן ידנית.
 - **על Linux, תהליך הבן מקבל גם משתנה locale.** כש־locale הוא C, ‏Python עצמו מוסיף `LC_CTYPE` לסביבה של עצמו. זה שם של locale ולא סוד, והאפליקציה לא מעבירה אותו.
@@ -530,7 +579,12 @@ flowchart LR
 - **החוזה של apply בודק רק את הצורה של המזהים.** אם כרטיס קיים בדוח ואם הוא `ready` נבדק אחר כך, ב־`apply_report`, אחרי שהדוח נקרא.
   גם נתיב הדוח לא חייב להיות בתוך הפרויקט, כי apply רק קורא אותו.
 - **קובץ ה־trace שומר רק סיכום של כל תוצאה.** ערכים כמו פלט של pytest או קטע קוד לא נכתבים, כי הם יכולים להכיל נתיבים מחוץ לפרויקט. כדי לראות אותם צריך את `--trace`.
-- **שני קובצי ה־trace השמורים הם של המודל המדומה (scripted) בלבד.** trace של מודל אמיתי משתנה בכל הרצה, ולכן לא נשמר ולא נבדק בטסט.
+- **רק שני קובצי ה־trace של המודל המדומה נבדקים בטסט.** ‏`normal_run_llm.json` הוא ריצה אמיתית, שמשתנה בכל הרצה, ולכן אין לו טסט מבנה.
+  בריצה השמורה (1.12.2026, אחרי החלפת המודל של ה־tester) כל שלושת הסוכנים עבדו: 3 ממצאים, כולם `ready`, והדוח `complete`. ריצה אחרת יכולה להיגמר אחרת, כי המודלים החינמיים לא יציבים.
+- **ההשוואה של שלב M5 קטנה.** קובץ אחד, ממצא אחד, מודל אחד ושלוש ריצות לכל מצב. היא מראה את ההבדל בקובץ הזה, לא מוכיחה אותו באופן כללי.
+- **gpt-oss לא יציב בזרימה של pen_tester.** גם עם `choose_answer` וה־"Application note", בריצה אחת מתוך שש הוא ביקש מהאדם את תוצאת `analyze_code` בצעד 1 (`clarify`).
+  במצב `reduced` הוא לפעמים קורא שוב ל־`analyze_code`, כי התוצאה שלו כבר לא בהקשר, ואז הריצה נעצרת ב־`loop_detected`.
+- **ה־"Application note" כתוב בשביל pen_tester בלבד.** ל־developer ול־tester אין הודעה כזו.
 - **הכשל ב־`transient_failure_run.json` מדומה.** הוא MOCK מ־`tools/mocks.py` ולא timeout אמיתי של Bandit, ולכן ה־`latency_ms` של הניסיון שנכשל קרוב ל־0.
 - **זיהוי חזרה בודק רק התאמה מדויקת.** קריאה עם ארגומנט שונה במעט (למשל שורה אחת אחרת ב־`read_snippet`) לא נחשבת חזרה, ונעצרת רק בתקציב הצעדים.
 
@@ -578,3 +632,9 @@ flowchart LR
 - **בלי developer ובלי apply.** אין הצעות תיקון ואין כתיבה לקבצים. המאגר נפתח בעותק בתוך `.work/`, לקריאה בלבד.
 - **דוח אמון (trust report).** סיכום לאדם, עם רמת סיכון כללית ורשימת הממצאים לפי חומרה. לכל ממצא: הקובץ והשורה, הכלי שמצא אותו, ורמת ההוכחה מ־6f.
   המודל יכול לנמק ולסדר, אבל הוא לא יכול להסתיר ממצא שכלי מצא. ההחלטה אם להשתמש במאגר נשארת אצל האדם.
+
+### שיפור אפשרי: קריאה רשמית לכלים (native tool calling)
+
+היום כל מודל כותב את הפעולה שלו כ־JSON בטקסט, והאפליקציה מפענחת אותו. ב־gpt-oss זה דרש שני עקיפים: `choose_answer` (קריאה לכלי בסוף ה־`reasoning`)
+וה־"Application note" (ראו סעיף 1ד). רוב הספקים מציעים גם שדה `tools` רשמי, שבו המודל מחזיר קריאה לכלי במבנה קבוע.
+זה כנראה יציב יותר, אבל זה שינוי בכל שלושת המתאמים ובטסטים שלהם, ולכן הוא נדחה. גם אז האפליקציה תמשיך לבדוק כל קריאה מול ה־allowlist.

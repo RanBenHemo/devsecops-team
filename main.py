@@ -1,17 +1,18 @@
 """Run the agents on one file.
 
 Usage:
-    main.py review <file> [--model scripted|llm] [--keep-work] [--trace]
+    main.py review <file> [--model scripted|llm] [--keep-work] [--trace] [--context full|reduced]
                    [--trace-out <path>] [--simulate-transient <tool>:<n>]
         The team run (orchestrator.py): pen_tester -> developer -> tester, with up
         to 3 attempts per finding. Writes decision cards to reports/.
         --trace-out writes the run's trace as JSON (trace_file.py).
         --simulate-transient is a MOCK for the demo: the tool fails with a
         temporary error on its first n attempts (tools/mocks.py).
+        --context sets what the pen_tester's LLM sees (config.CONTEXT_MODE, step M5).
     main.py apply <report.json> --ids F1,F2
         Run only by a human: writes the chosen ready fixes into the file, after
         checking them together on a copy. Never commits.
-    main.py <file> [--model scripted|llm] [--fix] [--verify] [--keep-work] [--trace]
+    main.py <file> [--model scripted|llm] [--fix] [--verify] [--keep-work] [--trace] [--context full|reduced]
         The older single pass: pen_tester, with --fix also developer, with --verify also tester.
 
 Exit code: 0 = no real findings (apply: applied), 1 = at least one real finding,
@@ -79,6 +80,7 @@ def review_command(argv):
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
     parser.add_argument("--keep-work", action="store_true", help="keep the run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
+    add_context_flag(parser)
     parser.add_argument("--trace-out", metavar="PATH", help="also write the run's trace to this JSON file")
     parser.add_argument("--simulate-transient", metavar="TOOL:N", type=transient_spec,
                         help="MOCK, for the demo only: TOOL fails with a temporary error (timeout) "
@@ -91,7 +93,7 @@ def review_command(argv):
     recorder = None
     if args.trace_out:
         spec = args.simulate_transient and f"{args.simulate_transient[0]}:{args.simulate_transient[1]}"
-        recorder = TraceRecorder(run_id, args.model, spec)
+        recorder = TraceRecorder(run_id, args.model, spec, args.context)
 
     def on_step(name, finding_id, entry):
         if args.trace:
@@ -111,7 +113,7 @@ def review_command(argv):
         agent.on_end = recorder.end if recorder else None
         return agent
 
-    orchestrator = Orchestrator(prepare(PenTester(models["pen_tester"]())), prepare(Developer(models["developer"]())),
+    orchestrator = Orchestrator(prepare(PenTester(pen_tester_model(args))), prepare(Developer(models["developer"]())),
                                 prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
     with simulated_transient(args.simulate_transient):
         state = orchestrator.review(args.file_path, run_id)
@@ -159,6 +161,7 @@ def single_pass(argv):
     parser.add_argument("--verify", action="store_true", help="also check each fix with the tester agent (implies --fix)")
     parser.add_argument("--keep-work", action="store_true", help="keep the tester's run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
+    add_context_flag(parser)
     args = parser.parse_args(argv)
     args.fix = args.fix or args.verify
     models = MODELS[args.model]
@@ -172,7 +175,7 @@ def single_pass(argv):
             agent.on_step = print_step
         return agent
 
-    run = prepare(PenTester(models["pen_tester"]())).review(args.file_path)
+    run = prepare(PenTester(pen_tester_model(args))).review(args.file_path)
     if run["status"] == "final":
         findings_output = run["result"]
     else:
@@ -215,6 +218,19 @@ def single_pass(argv):
         # The trace goes to stderr, so stdout stays clean JSON for scripts.
         print(json.dumps(trace, indent=2, ensure_ascii=False), file=sys.stderr)
     return code
+
+
+def add_context_flag(parser):
+    parser.add_argument("--context", choices=config.CONTEXT_MODES, default=config.CONTEXT_MODE,
+                        help="what the pen_tester's LLM sees: full = every step and the whole file, "
+                             "reduced = the last step and 5 lines around each finding "
+                             f"(default: {config.CONTEXT_MODE}; no effect with --model scripted)")
+
+
+def pen_tester_model(args):
+    """Only the LLM model uses the context mode: it decides what is sent to the model."""
+    model_class = MODELS[args.model]["pen_tester"]
+    return model_class(context_mode=args.context) if args.model == "llm" else model_class()
 
 
 def transient_spec(text):

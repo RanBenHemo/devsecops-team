@@ -21,9 +21,15 @@ from pathlib import Path
 SHORT_TEXT = 120  # longer strings in a result are left out; a model's text is cut to this
 
 
+# The header of a real-model trace says so, because no test can reproduce it.
+REAL_MODEL_NOTE = ("REAL-MODEL RUN: every agent asked its LLM provider. Another run can take "
+                   "other steps, so no test compares this file with a new run.")
+
+
 class TraceRecorder:
-    def __init__(self, run_id, model, simulate_transient=None):
+    def __init__(self, run_id, model, simulate_transient=None, context_mode=None):
         self.run_id, self.model, self.simulate_transient = run_id, model, simulate_transient
+        self.context_mode = context_mode
         self.lines = []
 
     def _add(self, kind, **fields):
@@ -62,6 +68,8 @@ class TraceRecorder:
     def write(self, path):
         """Write the file: the header, then one line per trace line (still one valid JSON object)."""
         header = {"run_id": self.run_id, "model": self.model, "simulate_transient": self.simulate_transient}
+        if self.model == "llm":
+            header.update(note=REAL_MODEL_NOTE, context_mode=self.context_mode)
         rows = ",\n".join("    " + json.dumps(line, ensure_ascii=False) for line in self.lines)
         text = json.dumps(header, ensure_ascii=False)[:-1] + ',\n  "lines": [\n' + rows + "\n  ]\n}\n"
         path = Path(path)

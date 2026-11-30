@@ -25,6 +25,14 @@ MAX_ATTEMPTS = 3
 # Files larger than this are not analyzed.
 MAX_FILE_BYTES = 200_000
 
+# What the pen_tester's LLM sees in each step (main.py --context, experiments/context_compare.py):
+#   full    - every earlier step in full, and the whole file under review
+#   reduced - the task, the last step only, and the five lines around each finding
+CONTEXT_MODES = ("full", "reduced")
+CONTEXT_MODE = "full"
+# In full mode a longer file is not sent; the model then sees only the context of each finding.
+MAX_WHOLE_FILE_CHARS = 20_000
+
 # Seconds to wait for a model API answer: a hard limit for the whole request.
 HTTP_TIMEOUT = 30
 

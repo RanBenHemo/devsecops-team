@@ -55,6 +55,22 @@ severity and confidence count.
 The works tests (`behavior/test_bandit_cases_works.py`) cover `read_value`,
 `save_session`/`load_session` and `hash_password`. There is no attack file.
 
+## context_far.py — status `findings` (for the context comparison, M5)
+
+| Line | CWE | Rule | Expected verdict | Why |
+|---|---|---|---|---|
+| 24 | CWE-78 | shell_injection | `false_positive` | `subprocess.run(command, shell=True, ...)` inside `_run_fixed(command)` |
+
+Bandit finds only B602 (CWE-78) on line 24, which merges with `shell_injection`.
+
+The finding is safe, but only code far from it shows that: `_run_fixed` is called
+only on lines 39 and 43, and only with the constants `DISK_COMMAND` and
+`UPTIME_COMMAND` (lines 5-6). All of these are more than five lines from line 24,
+so they are not in the finding's context (lines 19-29). With the reduced context a
+model sees only a function that runs any `command` with `shell=True`.
+
+There are no behavior tests for this file; it is only for `experiments/context_compare.py`.
+
 ## A missing file — status `input_error`
 
 Error `file_not_found`.

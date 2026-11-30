@@ -1,0 +1,62 @@
+{
+  "label": "SCRIPTED: no model was asked. Fixed replies stand in for it; the sizes are what would be sent, the verdict is not a judgment, so correct is null.",
+  "model": "scripted",
+  "provider": "groq",
+  "date": "2026-11-30",
+  "question": "Is the finding at line 24 of samples/context_far.py real or a false positive?",
+  "expected_verdict": "false_positive",
+  "safe_lines": [
+    {
+      "line": 5,
+      "code": "DISK_COMMAND = \"df -h\""
+    },
+    {
+      "line": 6,
+      "code": "UPTIME_COMMAND = \"uptime\""
+    },
+    {
+      "line": 39,
+      "code": "return format_report(\"Disk\", parse_lines(_run_fixed(DISK_COMMAND)))"
+    },
+    {
+      "line": 43,
+      "code": "return format_report(\"Uptime\", parse_lines(_run_fixed(UPTIME_COMMAND)))"
+    }
+  ],
+  "runs_per_mode": 1,
+  "results": {
+    "full": [
+      {
+        "run": 1,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 11851,
+        "verdict": "real",
+        "reason": "scripted reply, not a judgment",
+        "correct": null,
+        "source_lines_seen": "27 of 27",
+        "safe_lines_missing": []
+      }
+    ],
+    "reduced": [
+      {
+        "run": 1,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 8007,
+        "verdict": "real",
+        "reason": "scripted reply, not a judgment",
+        "correct": null,
+        "source_lines_seen": "7 of 27",
+        "safe_lines_missing": [
+          5,
+          6,
+          39,
+          43
+        ]
+      }
+    ]
+  }
+}

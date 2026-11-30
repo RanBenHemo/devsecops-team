@@ -121,6 +121,22 @@ def resolve_in_project(file_path):
     return path if path.is_relative_to(root) else None
 
 
+def read_source(file_path):
+    """The text of a .py file inside the project, for the model's full context.
+
+    The same checks as the tools: inside the project, .py only, at most MAX_FILE_BYTES.
+    Returns None when the file may not be read; the tools then report the reason.
+    """
+    if not isinstance(file_path, str):
+        return None
+    path = resolve_in_project(file_path)
+    if path is None or path.suffix.lower() != ".py" or not path.is_file():
+        return None
+    if path.stat().st_size > config.MAX_FILE_BYTES:
+        return None
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
 def copy_folder(copy_id):
     """The folder of copy_id, or None if it is not a copy folder of the current run (or of WORK_DIR)."""
     if not isinstance(copy_id, str) or not COPY_ID.match(copy_id):

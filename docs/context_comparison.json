@@ -1,0 +1,121 @@
+{
+  "label": "REAL-MODEL RUN: the pen_tester asked its LLM provider.",
+  "model": "llm",
+  "provider": "groq",
+  "date": "2026-12-01",
+  "question": "Is the finding at line 24 of samples/context_far.py real or a false positive?",
+  "expected_verdict": "false_positive",
+  "safe_lines": [
+    {
+      "line": 5,
+      "code": "DISK_COMMAND = \"df -h\""
+    },
+    {
+      "line": 6,
+      "code": "UPTIME_COMMAND = \"uptime\""
+    },
+    {
+      "line": 39,
+      "code": "return format_report(\"Disk\", parse_lines(_run_fixed(DISK_COMMAND)))"
+    },
+    {
+      "line": 43,
+      "code": "return format_report(\"Uptime\", parse_lines(_run_fixed(UPTIME_COMMAND)))"
+    }
+  ],
+  "runs_per_mode": 3,
+  "results": {
+    "full": [
+      {
+        "run": 1,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 12783,
+        "verdict": "false_positive",
+        "reason": "command argument is a constant string, not user-controlled",
+        "correct": true,
+        "source_lines_seen": "27 of 27",
+        "safe_lines_missing": []
+      },
+      {
+        "run": 2,
+        "status": "clarify",
+        "error": "Please provide the result of the analyze_code tool for samples/context_far.py.",
+        "messages_sent": 1,
+        "characters_sent": 3636,
+        "verdict": null,
+        "reason": null,
+        "correct": null,
+        "source_lines_seen": "27 of 27",
+        "safe_lines_missing": []
+      },
+      {
+        "run": 3,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 12783,
+        "verdict": "false_positive",
+        "reason": "command is a static constant, not user-controlled, so no injection risk",
+        "correct": true,
+        "source_lines_seen": "27 of 27",
+        "safe_lines_missing": []
+      }
+    ],
+    "reduced": [
+      {
+        "run": 1,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 8939,
+        "verdict": "real",
+        "reason": "shell=True enables command injection",
+        "correct": false,
+        "source_lines_seen": "7 of 27",
+        "safe_lines_missing": [
+          5,
+          6,
+          39,
+          43
+        ]
+      },
+      {
+        "run": 2,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 8939,
+        "verdict": "real",
+        "reason": "Executes an arbitrary command with shell=True, allowing command injection.",
+        "correct": false,
+        "source_lines_seen": "7 of 27",
+        "safe_lines_missing": [
+          5,
+          6,
+          39,
+          43
+        ]
+      },
+      {
+        "run": 3,
+        "status": "final",
+        "error": null,
+        "messages_sent": 3,
+        "characters_sent": 8939,
+        "verdict": "real",
+        "reason": "Executes an arbitrary command with shell=True, allowing command injection.",
+        "correct": false,
+        "source_lines_seen": "7 of 27",
+        "safe_lines_missing": [
+          5,
+          6,
+          39,
+          43
+        ]
+      }
+    ]
+  },
+  "provider_model": "openai/gpt-oss-120b"
+}
