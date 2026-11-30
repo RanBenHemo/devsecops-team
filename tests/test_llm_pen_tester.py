@@ -5,6 +5,7 @@ import pytest
 from agents.pen_tester import PenTester
 from models.llm_adapter import LLMClient, LLMError
 from models.llm_pen_tester import LLMPenTesterModel
+from tools.errors import failure
 
 
 class FakeClient:
@@ -172,7 +173,7 @@ def test_no_json_at_all_is_invalid_action():
 def test_tool_request_is_still_checked_by_the_registry(name, path, error):
     run = review(FakeClient(tool_call(path, name), final([])))
 
-    assert run["trace"][0]["observation"] == {"ok": False, "error": error}
+    assert run["trace"][0]["observation"] == failure(error, 0)
     # Neither call was a tool run on the file under review, so the final is rejected.
     assert run["status"] == "invalid_action"
 

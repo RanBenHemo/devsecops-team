@@ -34,7 +34,7 @@ class Tester(BaseAgent):
             checked = self.verify_one(file_path, findings[finding_id], proposal, keep_work)
             if checked["run"] is not None:
                 runs.append(checked["run"])
-            if "error" in checked:  # the model itself could not be reached
+            if "error" in checked:  # the model could not be reached, or a tool failed on every attempt
                 report = VerificationReport(file_path, "input_error", verifications, checked["error"])
                 return {"status": "final", "result": report.to_dict(), "runs": runs, "not_done": not_done}
             verifications.append(checked["verification"])
@@ -51,7 +51,7 @@ class Tester(BaseAgent):
         """Check one proposal on a fresh patched copy, then remove the copy.
 
         Returns {"status", "verification": Verification, "run"}, or {"status", "error", "run"}
-        when the model could not be reached. run is None if no copy could be made.
+        when the model could not be reached or a tool failed on every attempt. run is None if no copy could be made.
         """
         finding_id = finding["id"]
         copy = create_copy(file_path, finding, proposal)

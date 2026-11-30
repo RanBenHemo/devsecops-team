@@ -36,7 +36,7 @@ class Developer(BaseAgent):
             if run["status"] != "final":
                 problems.append(f"{finding['id']}: {run['status']} ({run['result']})")
                 continue
-            if "error" in run["result"]:  # the model itself could not be reached
+            if "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
                 report = FixReport(file_path, "input_error", proposals, run["result"]["error"])
                 return {"status": "final", "result": report.to_dict(), "runs": runs, "not_done": not_done}
             proposals.append(PatchProposal(**run["result"]))

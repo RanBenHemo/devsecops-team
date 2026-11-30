@@ -1,6 +1,7 @@
 import config
 from agents.pen_tester import PenTester
 from models.scripted import ScriptedPenTesterModel
+from tools.errors import failure
 from tools.findings import merge_findings, only_bandit, rule_names
 from tools.registry import execute
 
@@ -39,13 +40,13 @@ def test_only_the_pen_tester_may_run_bandit():
 
     assert execute("pen_tester", action, config.PROJECT_ROOT) == {"ok": True, "findings": []}
     for agent in ("developer", "tester"):
-        assert execute(agent, action, config.PROJECT_ROOT) == {"ok": False, "error": "tool_not_allowed"}
+        assert execute(agent, action, config.PROJECT_ROOT) == failure("tool_not_allowed", 0)
 
 
 def test_run_bandit_paths_must_stay_in_the_project():
     action = {"kind": "tool", "name": "run_bandit", "args": {"file_path": "../outside.py"}}
 
-    assert execute("pen_tester", action, config.PROJECT_ROOT) == {"ok": False, "error": "path_outside_project"}
+    assert execute("pen_tester", action, config.PROJECT_ROOT) == failure("path_outside_project", 0)
 
 
 def test_every_finding_in_bandit_cases_is_bandit_only():

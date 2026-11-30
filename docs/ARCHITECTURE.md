@@ -47,7 +47,8 @@ flowchart TD
 - `main.py` בלי דגלים מריץ רק את pen_tester. `--fix` מוסיף את developer, ו־`--verify` (כולל `--fix`) מוסיף את tester.
 - `--model scripted` (ברירת המחדל) מריץ מודלים מבוססי חוקים בלי API. `--model llm` משתמש בספקים שבתרשים.
 - את המודל של כל ספק אפשר להחליף ב־`.env`: `GROQ_MODEL`, `GEMINI_MODEL`, `OPENROUTER_MODEL`.
-- ההרשאות לכלים מוגדרות ב־`ALLOWLIST` שב־`tools/registry.py`.
+- לכל כלי יש **חוזה** (contract) ב־`tools/contracts.py`: מה הוא עושה, אילו סוכנים מורשים, סכמת קלט ופלט, timeout ומגבלות.
+  ה־`ALLOWLIST` שב־`tools/registry.py` נבנה מהחוזים, ו־`docs/TOOLS.md` נוצר מהם בסקריפט (סעיף 5).
 - **שני מקורות לממצאים.** pen_tester מריץ את `analyze_code` (הניתוח שלנו) ואת `run_bandit` (הסורק Bandit).
   ממצאים של שני הכלים באותה שורה ועם אותו CWE מתאחדים לממצא אחד (`merge_findings` ב־`tools/findings.py`).
   לממצא המאוחד יש `sources`: כל כלי שמצא אותו, עם שם החוק אצלו, למשל `shell_injection` ו־`B602`.
@@ -168,22 +169,24 @@ flowchart LR
 
     subgraph TOOLS["tools/"]
         registry["registry.py"]
+        contracts["contracts.py<br/>(pydantic)"]
         analyze["analyze_code.py"]
         bandit["run_bandit.py"]
         findings["findings.py"]
         patch["patch_tools.py"]
         verify["verify_tools.py"]
         workspace["workspace.py"]
+        errors["errors.py<br/>(ToolError)"]
         apply_fixes["apply_fixes.py"]
     end
 
     main --> config & deadline & pen_tester & developer & tester
     main --> llm_pen & llm_dev & llm_tst & scripted & workspace
-    main --> orchestrator & reports & apply_fixes
+    main --> orchestrator & reports & apply_fixes & contracts
 
-    orchestrator --> reports & verify & workspace & findings
+    orchestrator --> reports & registry & workspace & findings
     reports --> config & findings
-    apply_fixes --> reports & patch & verify & workspace
+    apply_fixes --> config & reports & registry & patch & verify & workspace
 
     base_agent --> config & llm_adapter & registry
     pen_tester --> base_agent & state & config & findings
@@ -195,13 +198,16 @@ flowchart LR
     scripted --> mbase & verify & findings
     llm_adapter --> config
 
-    registry --> analyze & bandit & patch & verify
+    registry --> config & contracts & errors & analyze & bandit & patch & verify
+    contracts --> patch & workspace & config
     verify --> analyze & bandit & findings & workspace & config
     workspace --> patch & findings & config
-    bandit --> analyze & config
+    bandit --> analyze & errors & config
     patch --> config
     analyze --> config
 ```
+
+`scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
 
 בתוך `samples/behavior/`, קובצי הטסט מייבאים את `behavior_helpers.py`, ו־`conftest.py` נותן להם fixtures.
 הם לא מייבאים אף מודול של הפרויקט: הם טוענים את הקוד הנבדק מהנתיב שב־`SAMPLE_UNDER_TEST`.
@@ -232,13 +238,15 @@ flowchart LR
 | `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. | 🟢 |
 | `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן. | ⚙️ |
 | `tools/__init__.py` | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
-| `tools/registry.py` | הדרך היחידה להריץ כלי: allowlist לכל סוכן, טיפוסים מדויקים ונתיבים בתוך הפרויקט. | ⚙️ |
+| `tools/registry.py` | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
+| `tools/errors.py` | טבלת קודי השגיאה (`retryable` והודעה קצרה), המחלקה `ToolError` כמו בשיעור 4, ו־`failure`, שבונה את תוצאת השגיאה המובנית. | ⚙️ |
+| `tools/contracts.py` | החוזה של כל כלי (גם apply): תיאור, סוג (read/compute/runs_code/write), סוכנים מורשים, timeout, ‏max_attempts, מגבלות, ומודלי pydantic לקלט ולפלט. ‏`validate_input` בודק טיפוסים, ואז ערכים (נתיב בפרויקט, `.py`, טווח שורות, גודל שינוי, עותק קיים). | ⚙️ |
 | `tools/analyze_code.py` | ניתוח סטטי עם `ast` לשלושה חוקים: CWE-89, CWE-798 ו־CWE-78. tester משתמש בו גם ב־`rescan`. | 🔴 |
 | `tools/run_bandit.py` | מריץ את Bandit על קובץ אחד בתהליך נפרד, עם timeout וסביבת allowlist, ומשאיר רק חומרה וביטחון MEDIUM ומעלה. tester משתמש בו גם ב־`rescan`. | 🔴 |
 | `tools/findings.py` | ‏`merge_findings` מאחד ממצאים של שני הכלים לפי שורה ו־CWE. גם `rule_names` ו־`only_bandit`. | 🔴 |
 | `tools/patch_tools.py` | `read_snippet` ו־`make_diff`, שעובדים על עותק בזיכרון. `apply_changes` משותף גם ליצירת העותקים ול־apply, ומסרב לשינויים חופפים. | 🔵 |
 | `tools/verify_tools.py` | `rescan` (שני הכלים, על המקור ועל העותק), `run_behavior_tests`, ואיסוף תוצאות הבדיקות מתוך תוצאות הכלים. | 🟢 |
-| `tools/apply_fixes.py` | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ. רק אדם מריץ אותו, והוא לא ב־registry. | ⚙️ |
+| `tools/apply_fixes.py` | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ, בכתיבה אטומית (קובץ זמני ואז `os.replace`). רק אדם מריץ אותו: לחוזה שלו אין אף סוכן מורשה, הוא לא ב־registry, ו־`main.py` בודק את החוזה לפני הקריאה. | ⚙️ |
 | `tools/workspace.py` | יוצר ומוחק עותקים ב־`.work/run-<id>/`: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
 | `samples/login.py` | קובץ דוגמה עם שלוש חולשות ידועות. | 🧪 |
 | `samples/injection.py` | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
@@ -253,7 +261,7 @@ flowchart LR
 | `samples/behavior/test_injection_works.py` | ההתנהגות הרגילה של injection.py. | 🧪 |
 | `samples/behavior/test_injection_attack.py` | ההתקפה על injection.py. | 🧪 |
 | `samples/behavior/test_bandit_cases_works.py` | ההתנהגות הרגילה של bandit_cases.py. אין לו קובץ attack. | 🧪 |
-| `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית, ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
+| `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
@@ -270,21 +278,26 @@ flowchart LR
 | `tests/test_models.py` | טסטים למודל מבוסס החוקים של pen_tester. | 🧪 |
 | `tests/test_patch_tools.py` | טסטים ל־`read_snippet` ול־`make_diff`, כולל hash של הקובץ המקורי. | 🧪 |
 | `tests/test_registry.py` | טסטים ל־allowlist, לטיפוסים ולנתיבים. | 🧪 |
-| `tests/test_run_bandit.py` | טסטים ל־`run_bandit`: עם Bandit האמיתי, ועם תהליך מזויף לשגיאות, timeout וסביבה. | 🧪 |
+| `tests/test_contracts.py` | טסטים לחוזים: החוזה המלא של כל כלי, allowlist בלי apply, סדר הבדיקות, קלט רע שנחסם לפני שהכלי רץ, שם השדה בשגיאה, החוזה של apply ב־`main.py`, ושכל תוצאה (הצלחה ושגיאה) מתאימה לסכמת הפלט. בודק גם ש־`docs/TOOLS.md` מעודכן. | 🧪 |
+| `tests/test_run_bandit.py` | טסטים ל־`run_bandit`: עם Bandit האמיתי, ועם תהליך מזויף לשגיאות, timeout (‏`ToolError` זמני) וסביבה. | 🧪 |
+| `tests/test_failures.py` | טסטים ל־M2 בשמות של שיעור 4: `test_transient_error_is_retried_then_succeeds`, ‏`test_permanent_error_fails_without_retry`, ניסיונות שנגמרים, ניסיון שעולה צעד, תקציב שנגמר באמצע, P3 החדש, וכתיבה אטומית של apply. | 🧪 |
 | `tests/test_state.py` | טסטים לצורות הנתונים. | 🧪 |
 | `tests/test_tester.py` | טסטים לאכיפה של tester: approve חסום, retry בלי feedback, ותיקיות ריצה. | 🧪 |
 | `tests/test_tester_models.py` | טסטים למודלים של tester ולאיסוף הבדיקות. | 🧪 |
 | `tests/test_verify_tools.py` | טסטים לעותקים, ל־`rescan` (גם עם ממצאים של Bandit), ל־`run_behavior_tests`, לסביבה ול־timeout. בדיקת הסביבה מתירה גם `LC_CTYPE` ו־`LC_ALL`, ש־Python עצמו מוסיף על Linux. | 🧪 |
 | `pytest.ini` | מגדיר ש־pytest יריץ רק את `tests/` ויוכל לייבא מודולים משורש הפרויקט. | ⚙️ |
-| `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
+| `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
 | `.env.example` | שמות המפתחות ושמות המודלים האופציונליים, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
 | `colab/devsecops_milestone1.ipynb` | המחברת היחידה בריפו: clone, התקנה, טסטים, דמו עם המודל המדומה, ודמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
 | `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/` ו־`.claude/tmp/`. | ⚙️ |
 | `README.md` | הוראות התקנה והרצה בעברית, עם כפתור "Open in Colab" ופקודת Linux ליד כל פקודת Windows. | ⚙️ |
 | `CLAUDE.md` | מפנה ל־`AGENTS.md`. | ⚙️ |
 | `AGENTS.md` | הכללים של הפרויקט ל־Claude, כולל הדרישה שהקוד ירוץ גם על Linux ב־Colab עם Python 3.12 ו־3.13. | ⚙️ |
-| `docs/BUILD_PLAN.md` | תוכנית הבנייה (גרסה 3.1): שלבי אבן דרך 1 ואחריה. | ⚙️ |
+| `docs/BUILD_PLAN.md` | תוכנית הבנייה (גרסה 3.2): שלבי אבן דרך 1 ואחריה. | ⚙️ |
 | `docs/ARCHITECTURE.md` | המסמך הזה. | ⚙️ |
+| `docs/TOOLS.md` | טבלת החוזים וסכמות הקלט והפלט של כל כלי, באנגלית. נוצר מ־`tools/contracts.py`, ולא עורכים אותו ביד. | ⚙️ |
+| `docs/CHANGES.md` | השינויים מההצעה שאושרה, כל אחד עם הסיבה שלו (למשל P3 אחרי שלב M2). | ⚙️ |
+| `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
 
 ## 4. איך ריצה אחת עובדת
 
@@ -293,7 +306,7 @@ flowchart LR
 הפקודה: `main.py samples/login.py --verify --model llm --trace`
 
 1. **התחלה.** `main.py` מפעיל שעון של 300 שניות לכל הריצה, ומוחק מ־`.work/` תיקיות `run-*` שגילן מעל שעה.
-2. **pen_tester, צעד 1.** המודל (Groq) מבקש את הכלי `analyze_code`. ה־registry בודק שהכלי מותר ל־pen_tester ושהנתיב בתוך הפרויקט, ומריץ אותו.
+2. **pen_tester, צעד 1.** המודל (Groq) מבקש את הכלי `analyze_code`. ה־registry בודק שהכלי מוכר, שהוא מותר ל־pen_tester, ושהקלט מתאים לחוזה (קובץ `.py` בתוך הפרויקט), ורק אז מריץ אותו.
    הכלי מוצא שלושה ממצאים: סיסמה בקוד (שורה 5), SQL שנבנה עם `+` (שורה 10), ו־`shell=True` עם קלט (שורה 18).
 3. **pen_tester, צעד 2.** המודל מבקש את `run_bandit` על אותו קובץ. Bandit מוצא רק את `B602` בשורה 18 (CWE-78),
    כלומר אותה שורה ואותו CWE כמו `shell_injection`, ולכן זה ממצא אחד עם שני מקורות.
@@ -334,8 +347,25 @@ flowchart LR
 
 הכללים האלה נמצאים בקוד, לא ב־prompt, ולכן הם חלים גם כשהמודל לא מציית.
 
-- **allowlist:** כל סוכן יכול להריץ רק את הכלים שלו. כלי אחר נחסם עם `tool_not_allowed`, וכלי לא מוכר עם `unknown_tool`.
-- **ארגומנטים:** בדיוק הארגומנטים הצפויים ובטיפוס המדויק (`"5"` או `True` במקום מספר נחסמים). כל נתיב חייב להיות בתוך הפרויקט.
+- **חוזה לכל כלי (`tools/contracts.py`):** כל כלי מוגדר פעם אחת: תיאור, סוג, סוכנים מורשים, timeout, ‏max_attempts, מגבלות, וסכמת קלט ופלט (pydantic).
+  - **סדר הבדיקות לכל קריאה:** (1) כלי מוכר, אחרת `unknown_tool`. (2) מותר לסוכן הזה, אחרת `tool_not_allowed`. (3) קלט תקין לפי החוזה. (4) רק אז הכלי רץ, עם ניסיונות חוזרים.
+    כשבדיקה נכשלת הכלי לא רץ בכלל, והתוצאה היא שגיאה עם `attempts: 0`.
+  - **טיפוסים:** בדיוק השדות הצפויים, בלי שדות נוספים, ובטיפוס המדויק (`"5"` או `True` במקום מספר נחסמים). אחרת `invalid_arguments`.
+  - **ערכים:** נתיב בתוך הפרויקט (`path_outside_project`), קובץ `.py` (`unsupported_language`), שורות בתוך הקובץ ו־end_line ≥ start_line (`invalid_range`),
+    שינוי של עד 15 שורות מקוריות ו־30 חדשות (`change_too_large`), ועותק שקיים ב־`.work/` (`unknown_copy`).
+  - **allowlist:** נבנה מהחוזים, כך שכל סוכן יכול להריץ רק את הכלים שלו. ל־apply אין אף סוכן מורשה.
+  - **פלט:** לכל כלי יש סכמת פלט להצלחה ולשגיאה, וטסט בודק שכל תוצאה מתאימה לה.
+  - **`docs/TOOLS.md`** נוצר מהחוזים עם `scripts/make_tools_doc.py`, וטסט נכשל אם הוא לא מעודכן.
+- **כשלים וניסיונות חוזרים (`tools/errors.py`, כמו בשיעור 4):**
+  - טבלה אחת: לכל קוד שגיאה `retryable` והודעה קצרה באנגלית. זמניות: רק `timeout` ו־`temporarily_unavailable` (‏`OSError` בקובץ או בהפעלת תהליך). כל השאר קבועות.
+  - כלי מסמן כשל זמני עם `ToolError(code, retryable)`. ה־registry תופס אותו (וגם `OSError`) ומחזיר תוצאה מובנית:
+    `{"ok": false, "error", "message", "retryable", "attempts"}`. ההודעה לא מכילה מפתח, נתיב או stack trace.
+  - שגיאה זמנית נוסה שוב עד `MAX_ATTEMPTS = 3` (ב־`config.py`), עם המתנה של 0.5 ואז 1 שנייה. שגיאה קבועה לא נוסה שוב אף פעם.
+  - **כל ניסיון שנכשל עולה צעד אחד מהתקציב של הסוכן.** אם התקציב נגמר באמצע הניסיונות, הסטטוס הוא `budget_exhausted`.
+    אם כל 3 הניסיונות נכשלו, הריצה נעצרת (כמו `STEP_FAILED` בשיעור 4): הסטטוס `final`, והתוצאה היא שגיאה כמו `run_bandit: timeout after 3 attempts`.
+  - שגיאה קבועה לא עוצרת את הריצה: היא חוזרת למודל כתצפית, כמו קודם (למשל `syntax_error` מ־`make_diff`, כדי שה־developer ינסה תיקון אחר).
+  - ב־trace, כל צעד של כלי שומר את כל הניסיונות (`attempt`, ‏`ok` או `error`, ‏`latency_ms`) ואת ה־`decision`: ‏`executed`, או `rejected: <קוד>`.
+  - גם הכלים שהאפליקציה מריצה בעצמה (טסט ה־attack "לפני" בגרף, והבדיקות של apply) עוברים דרך `call_tool` עם אותם ניסיונות.
 - **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה. אחר כך הסטטוס הוא `budget_exhausted`.
 - **pen_tester:**
   - אין `final` לפני ש־`analyze_code` ו־`run_bandit` רצו שניהם על הקובץ שבבדיקה. קריאה על קובץ אחר לא נחשבת.
@@ -344,7 +374,7 @@ flowchart LR
   - אין הוספה, השמטה או שכפול של ממצאים.
   - ה־verdict חייב להיות `real` או `false_positive`, ועם נימוק לא ריק.
   - ה־CWE, ה־evidence וה־`sources` נלקחים מהכלים, לא מהמודל.
-- **Bandit:** רץ בתהליך נפרד עם timeout של 30 שניות, בסביבת allowlist בלי מפתחות (`PATH`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`, `TEMP`, `TMP`, `LOCALAPPDATA`).
+- **Bandit:** רץ בתהליך נפרד עם timeout של 30 שניות (timeout הוא שגיאה זמנית, ולכן עד 3 ניסיונות), בסביבת allowlist בלי מפתחות (`PATH`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`, `TEMP`, `TMP`, `LOCALAPPDATA`).
   נשארות רק תוצאות עם חומרה **וגם** ביטחון MEDIUM או HIGH. Bandit רק קורא את הקוד, ולא מריץ אותו.
 - **developer:**
   - רק ממצאי `real` נשלחים אליו.
@@ -377,11 +407,13 @@ flowchart LR
   - ה־feedback מגיע ל־developer רק כ־DATA.
   - כרטיס `ready` נוצר רק מ־`approve` שהאפליקציה קיבלה.
 - **apply (רק אדם מריץ):**
+  - לפני שהדוח נקרא, `main.py` בודק את החוזה של apply: דוח `.json`, ומזהי כרטיסים בצורה `F1`, כל אחד פעם אחת, לכל היותר 50. אחרת סירוב עם קוד 3.
   - רק כרטיסי `ready`.
   - דוח פגום (למשל דוח שנערך ביד: לא אובייקט, כרטיס בלי `change`, מספר שורה שאינו int) מקבל סירוב עם סיבה, לא קריסה.
   - מסרב אם ה־sha256 של הקובץ שונה מהדוח, או אם השינויים חופפים.
   - לפני כתיבה: עותק משולב ב־`.work/` עם `rescan`, כל טסטי works וטסטי ה־attack של החוקים שנבחרו.
   - כותב רק אם הכל עבר, ואף פעם לא עושה commit. קוד יציאה 0 = הוחל, 3 = סירוב.
+  - הכתיבה אטומית: קובץ זמני ליד הקובץ, ואז `os.replace`. ‏`OSError` נוסה שוב עד 3 פעמים, ואם כולם נכשלו apply מסרב והקובץ לא משתנה.
 - **קריסה לא צפויה = קוד יציאה 2.** `main.py` תופס כל שגיאה לא צפויה, מדפיס שורה קצרה ל־stderr ומחזיר 2. בלי זה Python היה יוצא עם 1, וסקריפט היה מבין "נמצאו חולשות".
 - **פעולה אחת בכל צעד:** אם בתשובה יש כמה אובייקטי JSON, משתמשים רק בראשון, ורק אם הוא פעולה תקינה (אובייקט עם `kind` מוכר).
   השאר נזרקים ואף פעם לא רצים, וה־trace רושם `"extra_objects_ignored": <מספר>`. מילים אחרי האובייקט, או אובייקט ראשון לא תקין, נגמרים ב־`invalid_action`.
@@ -418,6 +450,14 @@ flowchart LR
 - **ה־developer המבוסס על חוקים מוגבל.** הוא מתקן רק `hardcoded_secret`, ומחזיר `skipped` לשאר, כולל כל החוקים של Bandit.
 - **הריצה ב־Colab לא נבדקה אוטומטית.** הטסטים רצים כאן על Windows. את "Run all" ב־Colab נקי (Linux, Python 3.12 או 3.13) מריץ רן ידנית.
 - **על Linux, תהליך הבן מקבל גם משתנה locale.** כש־locale הוא C, ‏Python עצמו מוסיף `LC_CTYPE` לסביבה של עצמו. זה שם של locale ולא סוד, והאפליקציה לא מעבירה אותו.
+- **לכלים שרצים בתוך התהליך אין timeout.** ‏`analyze_code`, ‏`read_snippet` ו־`make_diff` מוגבלים רק בגודל הקלט (קובץ עד `MAX_FILE_BYTES`). timeout יש רק לתהליכים נפרדים (Bandit ו־pytest).
+  ה־registry מודד `latency_ms` לכל ניסיון, אבל לא עוצר כלי כזה באמצע.
+- **timeout של טסטי ההתנהגות הוא לא שגיאה זמנית.** טסט שנתקע נחשב `failed` ולא נוסה שוב, כי ייתכן שהקוד המתוקן עצמו נתקע, ואז הוא ייתקע שוב.
+- **Bandit שנתקע תמיד עולה זמן.** שלושה ניסיונות של 30 שניות, ועוד 1.5 שניות המתנה, הם עד כ־92 שניות לקריאה אחת.
+- **ההמתנה בין ניסיונות של apply היא בתוך הכתיבה בלבד.** אם הקובץ נעול בכל 3 הניסיונות, apply מסרב, והקובץ נשאר כמו שהיה, בית אחר בית.
+- **`read_snippet` מקצר ולא מסרב.** טווח ארוך מ־60 שורות, או שעובר את סוף הקובץ, מוחזר מקוצר. רק start_line מחוץ לקובץ או end_line < start_line נחסמים.
+- **החוזה של apply בודק רק את הצורה של המזהים.** אם כרטיס קיים בדוח ואם הוא `ready` נבדק אחר כך, ב־`apply_report`, אחרי שהדוח נקרא.
+  גם נתיב הדוח לא חייב להיות בתוך הפרויקט, כי apply רק קורא אותו.
 - **עדיין אין קובצי trace.** הדמו במחברת מדפיס את ה־trace מ־stderr (`--trace`). קובצי trace שמורים יגיעו בשלב M6.
 
 ## 7. מפת דרכים (Roadmap)

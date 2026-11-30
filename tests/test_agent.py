@@ -4,6 +4,7 @@ from agents.base_agent import BaseAgent
 from agents.pen_tester import PenTester
 from models.base import DecisionModel
 from models.scripted import ScriptedPenTesterModel
+from tools.errors import failure
 
 
 def review(file_path):
@@ -103,7 +104,7 @@ def test_no_file_path_asks_to_clarify_without_calling_a_tool():
 def test_tool_not_on_allowlist_is_blocked_inside_the_loop():
     run = BaseAgent("developer", AlwaysToolModel(), max_steps=1).run({"file_path": "x", "observations": []})
 
-    assert run["trace"][0]["observation"] == {"ok": False, "error": "tool_not_allowed"}
+    assert run["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 
 
 @pytest.mark.parametrize("max_steps", [0, -1, "4", 2.5, True])

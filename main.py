@@ -32,6 +32,7 @@ from models.llm_tester import LLMTesterModel
 from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedTesterModel
 from reports import write_report
 from tools.apply_fixes import apply_report
+from tools.contracts import validate_input
 from tools.workspace import remove_stale_copies
 
 # Live trace lines start with this, so the full trace at the end is easy to find.
@@ -102,6 +103,12 @@ def apply_command(argv):
     args = parser.parse_args(argv)
     ids = [part.strip() for part in args.ids.split(",") if part.strip()]
 
+    # The apply contract (tools/contracts.py) is checked before anything is read or written.
+    checked = validate_input("apply", {"report_path": args.report, "ids": ids}, config.PROJECT_ROOT)
+    if not checked["ok"]:
+        print(f"refused: {checked['error']} in {checked['field']} "
+              f"(a .json report and card ids like F1, each once)")
+        return 3
     result = apply_report(args.report, ids)
     if not result["ok"]:
         print(f"refused: {result['reason']}")

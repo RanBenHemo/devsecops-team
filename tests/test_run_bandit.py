@@ -5,6 +5,7 @@ import pytest
 
 import config
 from tools.analyze_code import analyze_code
+from tools.errors import ToolError
 from tools.run_bandit import run_bandit
 
 SAMPLES = config.PROJECT_ROOT / "samples"
@@ -148,8 +149,15 @@ def test_bandit_gets_no_keys_and_a_timeout(tmp_path, monkeypatch):
     assert call["command"][1:6] == ["-m", "bandit", "-f", "json", "-q"]
 
 
+def test_a_bandit_timeout_raises_a_temporary_tool_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(subprocess, "run", FakeRun(error=subprocess.TimeoutExpired("bandit", 30)))
+
+    with pytest.raises(ToolError) as raised:
+        run_bandit(write(tmp_path, CASES))
+    assert raised.value.code == "timeout" and raised.value.retryable is True
+
+
 @pytest.mark.parametrize("fake, error", [
-    (FakeRun(error=subprocess.TimeoutExpired("bandit", 30)), "timeout"),
     (FakeRun(returncode=2, stdout="usage: bandit ..."), "bandit_failed"),
     (FakeRun(returncode=1, stdout="not json"), "bandit_failed"),
 ])

@@ -2,6 +2,7 @@ import pytest
 
 import config
 import models.llm_adapter
+import tools.registry
 
 
 @pytest.fixture(autouse=True)
@@ -17,6 +18,7 @@ def no_real_api(monkeypatch):
 def no_real_waiting(monkeypatch):
     """Retries and the request gap never really sleep in tests."""
     monkeypatch.setattr(models.llm_adapter, "real_sleep", lambda seconds: None)
+    monkeypatch.setattr(tools.registry, "sleep", lambda seconds: None)  # the waits between tool attempts
 
 
 @pytest.fixture(autouse=True)

@@ -18,6 +18,10 @@ TESTER_MAX_STEPS = 4
 # Seconds for one Bandit scan of one file.
 BANDIT_TIMEOUT = 30
 
+# A tool that fails with a temporary error (tools/errors.py) runs at most this many times in all.
+# Every attempt costs the agent one step of its budget (lesson 4).
+MAX_ATTEMPTS = 3
+
 # Files larger than this are not analyzed.
 MAX_FILE_BYTES = 200_000
 

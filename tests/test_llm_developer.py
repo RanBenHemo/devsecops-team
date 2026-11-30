@@ -5,6 +5,7 @@ import pytest
 from agents.developer import Developer
 from models.llm_adapter import LLMError
 from models.llm_developer import LLMDeveloperModel
+from tools.errors import failure
 
 LOGIN = "samples/login.py"
 SQL = {"id": "F2", "cwe": "CWE-89", "rule": "sql_concat", "line": 10,
@@ -76,7 +77,7 @@ def test_developer_asking_for_analyze_code_is_blocked():
 
     run = fix(client)
 
-    assert run["runs"][0]["trace"][0]["observation"] == {"ok": False, "error": "tool_not_allowed"}
+    assert run["runs"][0]["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 
 
 @pytest.mark.parametrize("reply", ["no json here", json.dumps({"kind": "patch"})])

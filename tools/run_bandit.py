@@ -18,6 +18,7 @@ from pathlib import Path
 
 import config
 from tools.analyze_code import _context, _evidence  # the same evidence and context as analyze_code
+from tools.errors import ToolError
 
 LEVELS = ("MEDIUM", "HIGH")
 # Bandit is trusted, but it still gets no keys: only what Python needs to start.
@@ -48,7 +49,7 @@ def run_bandit(file_path):
         done = subprocess.run(command, capture_output=True, text=True, timeout=config.BANDIT_TIMEOUT,
                               env=env, cwd=config.PROJECT_ROOT)
     except subprocess.TimeoutExpired:
-        return {"ok": False, "error": "timeout"}
+        raise ToolError("timeout")  # temporary: the registry tries again (an OSError here is temporary too)
     # Bandit exits with 0 when it found nothing and 1 when it found something.
     if done.returncode not in (0, 1):
         return {"ok": False, "error": "bandit_failed"}

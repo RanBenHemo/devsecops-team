@@ -5,6 +5,9 @@ Every run ends with one status:
   clarify          the model needs an answer from the human
   invalid_action   the model returned something that is not a valid action
   budget_exhausted the model used all max_steps, or the run deadline passed, without finishing
+
+A tool that fails with a temporary error on every attempt also ends the run: the
+status is final, and the result is the agent's error result (finish_with_error).
 """
 
 import config
@@ -44,7 +47,10 @@ class BaseAgent:
         if self.deadline is not None:
             self.model.set_deadline(self.deadline)
 
-        for step in range(1, self.max_steps + 1):
+        used = 0  # steps of the budget used so far: one per decision, plus one per extra tool attempt
+        while used < self.max_steps:
+            used += 1
+            step = used
             if self.out_of_time():
                 trace.append({"step": step, "action": None, "error": "run_deadline"})
                 return self._end("budget_exhausted", DEADLINE_RESULT, trace, state)
@@ -77,12 +83,25 @@ class BaseAgent:
             if kind != "tool":
                 return self._end("invalid_action", f"unknown action kind: {kind!r}", trace, state)
 
-            # Tools run only through the registry, which checks the allowlist.
-            observation = execute(self.name, action, self.project_root)
+            # Tools run only through the registry, which checks the allowlist and the input.
+            # As in lesson 4, every failed attempt costs one step, so retries stop when the budget does.
+            attempts = []
+            allowed = min(config.MAX_ATTEMPTS, self.max_steps - used + 1)
+            observation = execute(self.name, action, self.project_root, allowed, attempts)
+            entry["attempts"] = attempts
+            entry["decision"] = "executed" if attempts else f"rejected: {observation['error']}"
             entry["observation"] = observation
+            used += max(len(attempts), 1) - 1  # the first attempt is this step; each retry costs one more
             self.emit(entry, state)
             state["actions"].append(action)
             state["observations"].append(observation)
+
+            if not observation["ok"] and observation["retryable"]:
+                if len(attempts) < config.MAX_ATTEMPTS:  # the budget ended during the retries
+                    return {"status": "budget_exhausted", "result": None, "trace": trace}
+                # Every attempt failed (lesson 4: STEP_FAILED). The run stops with the error.
+                error = f"{action['name']}: {observation['error']} after {len(attempts)} attempts"
+                return {"status": "final", "result": self.finish_with_error(error, state), "trace": trace}
 
         return {"status": "budget_exhausted", "result": None, "trace": trace}
 

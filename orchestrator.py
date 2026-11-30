@@ -22,7 +22,7 @@ from langgraph.graph import END, START, StateGraph
 
 import reports
 from tools.findings import only_bandit
-from tools.verify_tools import run_behavior_tests
+from tools.registry import call_tool
 from tools.workspace import create_original_copy, remove_copy, resolve_in_project
 
 MAX_ATTEMPTS = 3
@@ -130,7 +130,7 @@ class Orchestrator:
         run = self.developer.fix_one(state["file_path"], finding, feedback, previous)
         runs = self._add_run(state, "developer", finding["id"], number, run["status"], run["trace"])
 
-        if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached
+        if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
             return {"runs": runs, "stop_reason": f"developer: {run['result']['error']}", "outcome": "stop"}
         if run["status"] == "final":
             proposal = run["result"]
@@ -162,7 +162,7 @@ class Orchestrator:
         if checked["run"] is not None:
             run = checked["run"]
             runs = self._add_run(state, "tester", finding["id"], number, run["status"], run["trace"], run["copy_id"])
-        if "error" in checked:  # the model could not be reached
+        if "error" in checked:  # the model could not be reached, or a tool failed on every attempt
             return {"runs": runs, "stop_reason": f"tester: {checked['error']}", "outcome": "stop"}
         if checked["status"] == "budget_exhausted" and self.out_of_time():
             return {"runs": runs, "stop_reason": DEADLINE_REASON, "outcome": "stop"}
@@ -241,7 +241,7 @@ class Orchestrator:
         if not copy["ok"]:
             return "not_run"
         try:
-            result = run_behavior_tests(copy["copy_id"])
+            result = call_tool("run_behavior_tests", {"copy_id": copy["copy_id"]})  # with retries
         finally:
             if not self.keep_work:
                 remove_copy(copy["copy_id"])
