@@ -178,6 +178,7 @@ flowchart LR
         workspace["workspace.py"]
         errors["errors.py<br/>(ToolError)"]
         apply_fixes["apply_fixes.py"]
+        mocks["mocks.py<br/>(MOCK, רק לטסטים)"]
     end
 
     main --> config & deadline & pen_tester & developer & tester
@@ -203,11 +204,14 @@ flowchart LR
     verify --> analyze & bandit & findings & workspace & config
     workspace --> patch & findings & config
     bandit --> analyze & errors & config
+    mocks --> errors
     patch --> config
     analyze --> config
 ```
 
 `scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
+
+`tools/mocks.py` מיובא רק מהטסטים (ובשלב M6 גם מדגל ההדגמה `--simulate-transient`). אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
 
 בתוך `samples/behavior/`, קובצי הטסט מייבאים את `behavior_helpers.py`, ו־`conftest.py` נותן להם fixtures.
 הם לא מייבאים אף מודול של הפרויקט: הם טוענים את הקוד הנבדק מהנתיב שב־`SAMPLE_UNDER_TEST`.
@@ -247,6 +251,7 @@ flowchart LR
 | `tools/patch_tools.py` | `read_snippet` ו־`make_diff`, שעובדים על עותק בזיכרון. `apply_changes` משותף גם ליצירת העותקים ול־apply, ומסרב לשינויים חופפים. | 🔵 |
 | `tools/verify_tools.py` | `rescan` (שני הכלים, על המקור ועל העותק), `run_behavior_tests`, ואיסוף תוצאות הבדיקות מתוך תוצאות הכלים. | 🟢 |
 | `tools/apply_fixes.py` | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ, בכתיבה אטומית (קובץ זמני ואז `os.replace`). רק אדם מריץ אותו: לחוזה שלו אין אף סוכן מורשה, הוא לא ב־registry, ו־`main.py` בודק את החוזה לפני הקריאה. | ⚙️ |
+| `tools/mocks.py` | כלים מזויפים ומזריקי כשלים לטסטים: `MOCK_Tool`, ‏`MOCK_transient` (נכשל עם שגיאה זמנית ואז מריץ את הכלי האמיתי), `MOCK_failing` ו־`MOCK_spy` (רק רושם קריאות). לכל שם יש `MOCK`, והשורה הראשונה בקובץ אומרת שהוא רק לטסטים ולהדגמה. הוא אף פעם לא ב־allowlist. | 🧪 |
 | `tools/workspace.py` | יוצר ומוחק עותקים ב־`.work/run-<id>/`: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
 | `samples/login.py` | קובץ דוגמה עם שלוש חולשות ידועות. | 🧪 |
 | `samples/injection.py` | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
@@ -261,6 +266,11 @@ flowchart LR
 | `samples/behavior/test_injection_works.py` | ההתנהגות הרגילה של injection.py. | 🧪 |
 | `samples/behavior/test_injection_attack.py` | ההתקפה על injection.py. | 🧪 |
 | `samples/behavior/test_bandit_cases_works.py` | ההתנהגות הרגילה של bandit_cases.py. אין לו קובץ attack. | 🧪 |
+| `tests/__init__.py`, ‏`tests/tools/__init__.py` | קבצים ריקים, כדי ש־pytest יבדיל בין `tests/test_run_bandit.py` ל־`tests/tools/test_run_bandit.py`, שיש להם אותו שם. | ⚙️ |
+| `tests/tools/conftest.py` | ה־fixtures של טסטי הכלים: `run_tool` (קורא לכלי דרך `registry.execute`, כמו סוכן) ו־`waits` (רושם את ההמתנות בין ניסיונות במקום לחכות). | 🧪 |
+| `tests/tools/helpers.py` | עזרים לטסטי הכלים: ארבעת סוגי הקלט השגוי, סוכן שאינו מורשה לכל כלי, ועותק מתוקן של login.py. | 🧪 |
+| `tests/tools/test_<tool>.py` | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
+| `tests/tools/test_mocks.py` | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
@@ -366,6 +376,11 @@ flowchart LR
   - שגיאה קבועה לא עוצרת את הריצה: היא חוזרת למודל כתצפית, כמו קודם (למשל `syntax_error` מ־`make_diff`, כדי שה־developer ינסה תיקון אחר).
   - ב־trace, כל צעד של כלי שומר את כל הניסיונות (`attempt`, ‏`ok` או `error`, ‏`latency_ms`) ואת ה־`decision`: ‏`executed`, או `rejected: <קוד>`.
   - גם הכלים שהאפליקציה מריצה בעצמה (טסט ה־attack "לפני" בגרף, והבדיקות של apply) עוברים דרך `call_tool` עם אותם ניסיונות.
+- **טסטים לכל כלי (`tests/tools/`, שלב M3):** לכל אחד משבעת הכלים יש קובץ טסטים משלו, שקורא לכלי דרך `registry.execute` כמו סוכן.
+  - כל קובץ בודק: קלט תקין, ארבעה סוגי קלט שגוי, שגיאה זמנית ואז הצלחה, ניסיונות שנגמרים, שגיאה קבועה עם ניסיון אחד, והרשאה.
+  - בקלט שגוי ובהרשאה, spy מוכיח שפונקציית הכלי לא נקראה בכלל.
+  - הכשלים מוזרקים עם `tools/mocks.py`. הוא מחליף את הכלי ב־`registry.FUNCTIONS` רק לטסט אחד, והסוכן עדיין קורא לכלי בשם האמיתי שלו, דרך אותן בדיקות.
+  - `pytest -q` משורש הפרויקט מריץ הכל: בלי רשת, בלי מפתח ובלי עלות.
 - **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה. אחר כך הסטטוס הוא `budget_exhausted`.
 - **pen_tester:**
   - אין `final` לפני ש־`analyze_code` ו־`run_bandit` רצו שניהם על הקובץ שבבדיקה. קריאה על קובץ אחר לא נחשבת.
