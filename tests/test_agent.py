@@ -4,6 +4,7 @@ from agents.base_agent import BaseAgent
 from agents.pen_tester import PenTester
 from models.base import DecisionModel
 from models.scripted import ScriptedPenTesterModel
+from tools.errors import failure
 
 
 def review(file_path):
@@ -13,6 +14,13 @@ def review(file_path):
 class AlwaysToolModel(DecisionModel):
     def decide(self, state):
         return {"kind": "tool", "name": "analyze_code", "args": {"file_path": "samples/clean.py"}}
+
+
+class AlwaysFailingToolModel(DecisionModel):
+    """Asks for the same call again and again, but it fails, so it never counts as done."""
+
+    def decide(self, state):
+        return {"kind": "tool", "name": "analyze_code", "args": {"file_path": "samples/missing.py"}}
 
 
 class UnknownKindModel(DecisionModel):
@@ -80,7 +88,7 @@ def test_trace_records_each_step():
 
 
 def test_model_that_always_calls_the_tool_runs_out_of_budget():
-    run = BaseAgent("pen_tester", AlwaysToolModel(), max_steps=4).run({"file_path": "x", "observations": []})
+    run = BaseAgent("pen_tester", AlwaysFailingToolModel(), max_steps=4).run({"file_path": "x", "observations": []})
 
     assert run["status"] == "budget_exhausted"
     assert len(run["trace"]) == 4
@@ -103,7 +111,7 @@ def test_no_file_path_asks_to_clarify_without_calling_a_tool():
 def test_tool_not_on_allowlist_is_blocked_inside_the_loop():
     run = BaseAgent("developer", AlwaysToolModel(), max_steps=1).run({"file_path": "x", "observations": []})
 
-    assert run["trace"][0]["observation"] == {"ok": False, "error": "tool_not_allowed"}
+    assert run["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 
 
 @pytest.mark.parametrize("max_steps", [0, -1, "4", 2.5, True])

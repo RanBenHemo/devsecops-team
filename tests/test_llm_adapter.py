@@ -122,8 +122,23 @@ def test_reasoning_without_a_final_json_object_is_not_used(key, reasoning):
     assert LLMClient("groq", FakeTransport(text=reasoning_answer("", reasoning))).chat([]) == ""
 
 
-def test_content_wins_over_the_reasoning(key):
-    transport = FakeTransport(text=reasoning_answer('{"kind": "clarify", "text": "?"}', "thinking " + ACTION))
+def test_a_tool_call_that_ends_the_reasoning_wins_over_the_content(key):
+    # Step M5, what gpt-oss on Groq really returned: the tool call it chose at the end of
+    # the reasoning, and content written as if that tool had already run.
+    final = '{"kind": "final", "text": "done", "report": {"findings": []}}'
+    transport = FakeTransport(text=reasoning_answer(final, "We need to call analyze_code tool." + ACTION))
+
+    assert LLMClient("groq", transport).chat([]) == ACTION
+
+
+@pytest.mark.parametrize("reasoning", [
+    'I will answer. {"kind": "clarify", "text": "draft"}',  # the reasoning ends with an action that is not a tool call
+    "thinking " + ACTION + " and then final.",               # the tool call does not end the reasoning
+    "no JSON here",
+    None,
+])
+def test_otherwise_the_content_wins(key, reasoning):
+    transport = FakeTransport(text=reasoning_answer('{"kind": "clarify", "text": "?"}', reasoning))
 
     assert LLMClient("groq", transport).chat([]) == '{"kind": "clarify", "text": "?"}'
 

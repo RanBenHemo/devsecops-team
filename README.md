@@ -9,17 +9,45 @@ Three AI agents that check Python code for security issues:
 
 Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
+פרויקט בקורס סוכני AI. רן בן חמו, חן קדוש.
+
+מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
+
+## מבנה הקבצים מול דף הדרישות
+
+דף הדרישות מציע מבנה `src/`. אצלנו כל סוכן, כלי ומתאם מודל נמצא בקובץ משלו (כך כתוב ב־`AGENTS.md`), ולכן המבנה מפוצל יותר:
+
+| בדף הדרישות | אצלנו | מה יש שם |
+|---|---|---|
+| `src/tools.py` | `tools/`, ובעיקר `tools/contracts.py` | החוזים של כל הכלים (pydantic, ‏`extra="forbid"`) וה־allowlist לכל סוכן. ה־registry (‏`tools/registry.py`) בודק כל קריאה ומריץ אותה עם timeout וניסיונות חוזרים. הכלים עצמם בקבצים נפרדים |
+| `src/state.py` | `state.py` | ‏`ReviewState`: ה־State של ריצת `review` אחת |
+| `src/agent.py` | `agents/base_agent.py` ו־`orchestrator.py` | ‏`base_agent.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) וכל הסטטוסים. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
+
+עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`experiments/` (ההשוואות) ו־`colab/` (המחברת).
+
 ## הרצה ב־Google Colab
 
 הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_milestone1.ipynb`. ב־Colab בוחרים Runtime → Run all.
 המחברת מורידה את הריפו, מתקינה את התלויות, מריצה את הטסטים ומריצה דמו עם המודל המדומה, בלי מפתח.
+אחר כך היא מציגה את שני קובצי ה־trace כטבלה, את השוואת ההקשר (המדומה מורצת, האמיתית נקראת מהקובץ השמור), את הצוות מול הסוכן היחיד ואת הגרף של הצוות.
+את הגרף היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png`. כדי ליצור את התמונה מחדש:
+
+```
+# Windows
+.venv\Scripts\python.exe scripts/draw_graph.py
+
+# macOS / Linux
+.venv/bin/python scripts/draw_graph.py
+```
+
 התא האחרון מריץ דמו עם מודל אמיתי, רק אם יש מפתחות ב־Colab Secrets (סמל המפתח בצד שמאל), עם השמות שב־`.env.example`.
 אם אין מפתח, הוא מדפיס שהדמו דולג ולא נכשל. המחברת לא מדפיסה אף מפתח.
 
 ## התקנה והרצה
 
 הקוד נבדק עם Python 3.13 על Windows, וצריך לרוץ גם על Linux (Colab) עם Python 3.12 ו־3.13.
-בכל מקום למטה יש פקודה ל־Windows ופקודה ל־Linux/Colab. ב־Colab אין צורך בסביבה וירטואלית: כותבים `python` במקום `.venv/bin/python`.
+בכל מקום למטה יש פקודה ל־Windows ופקודה ל־macOS/Linux (הפקודות זהות בשתי המערכות). ב־Colab אין צורך בסביבה וירטואלית: כותבים `!python` במקום `.venv/bin/python`.
+על macOS לא הרצנו בעצמנו, אבל הקוד לא משתמש בשום דבר שקיים רק ב־Windows.
 
 יצירת סביבה וירטואלית והתקנת התלויות:
 
@@ -28,7 +56,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# Linux
+# macOS / Linux
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -40,7 +68,7 @@ python3 -m venv .venv
 .venv\Scripts\python.exe main.py samples/login.py
 .venv\Scripts\python.exe main.py samples/login.py --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py
 .venv/bin/python main.py samples/login.py --trace
 ```
@@ -67,7 +95,7 @@ GROQ_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --model llm
 .venv\Scripts\python.exe main.py samples/login.py --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --model llm
 .venv/bin/python main.py samples/login.py --model llm --trace
 ```
@@ -87,7 +115,7 @@ GROQ_API_KEY=המפתח-שלכם
 # Windows
 .venv\Scripts\python.exe main.py samples/bandit_cases.py
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/bandit_cases.py
 ```
 
@@ -101,7 +129,7 @@ GROQ_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --fix
 .venv\Scripts\python.exe main.py samples/login.py --fix --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --fix
 .venv/bin/python main.py samples/login.py --fix --model llm --trace
 ```
@@ -140,7 +168,7 @@ GEMINI_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --verify
 .venv\Scripts\python.exe main.py samples/injection.py --verify --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --verify
 .venv/bin/python main.py samples/injection.py --verify --model llm --trace
 ```
@@ -152,7 +180,8 @@ GEMINI_API_KEY=המפתח-שלכם
 OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
-אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `cohere/north-mini-code:free`).
+אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `nvidia/nemotron-3-ultra-550b-a55b:free`). מודלים חינמיים ב־OpenRouter נעלמים מדי פעם, ואז מקבלים 404 וצריך לבחור מודל אחר.
+אם גם המודל הזה מחזיר 404, מודל הגיבוי הוא `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free` (הוא עבד בבדיקה ב־1.12.2026).
 בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום.
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
@@ -165,12 +194,12 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py review samples/login.py
 .venv\Scripts\python.exe main.py review samples/login.py --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py review samples/login.py
 .venv/bin/python main.py review samples/login.py --model llm --trace
 ```
 
-התוצאה היא כרטיסי החלטה ב־`reports/<file>-<זמן>.json` וב־`.md` (התיקייה לא נכנסת ל־git).
+התוצאה היא כרטיסי החלטה ב־`reports/<file>-<זמן>-<run_id>.json` וב־`.md` (התיקייה לא נכנסת ל־git).
 כרטיסי `needs_you` מופיעים קודם, ואחריהם כרטיסי `ready`. כל כרטיס כולל:
 - הבעיה, ותוצאת טסט ה־attack לפני ואחרי.
 - ה־diff והבדיקות.
@@ -182,7 +211,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 # Windows
 .venv\Scripts\python.exe main.py apply reports/login-20261027-120000.json --ids F1,F2
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py apply reports/login-20261027-120000.json --ids F1,F2
 ```
 
@@ -193,6 +222,29 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 - עותק משולב שלא עובר את הבדיקות.
 
 אם הכל עובר, הוא כותב את הקובץ, מדפיס את ה־diff ויוצא עם 0. הוא אף פעם לא עושה commit.
+
+### סוכן יחיד (`--team single`)
+
+אותו pipeline עם סוכן אחד, מודל אחד ולולאה אחת, בלי גרף: baseline להשוואה וגרסת גיבוי (המלצת המרצה).
+אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות. בינתיים יש לו רק מודל מדומה:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --team single --model scripted
+```
+
+ההשוואה בין הצוות לסוכן היחיד על login.py (מודל מדומה, 3 ריצות לכל אחד) נכתבת ל־`docs/team_vs_single.json`:
+
+```
+# Windows
+.venv\Scripts\python.exe experiments/team_vs_single.py
+
+# macOS / Linux
+.venv/bin/python experiments/team_vs_single.py
+```
 
 ### מגבלות זמן
 
@@ -210,6 +262,67 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 שגיאות כמו 400/401/403/404 לא חוזרות על עצמן. ל־Gemini יש גם מרווח של 4 שניות לפחות בין בקשות
 (`MIN_REQUEST_INTERVAL` ב־`config.py`). כל ניסיון חוזר נרשם ב־trace (מספר הניסיון והסטטוס בלבד).
 
+## שחזור ה־traces (Reproduce the traces)
+
+`--trace-out <path>` כותב את ה־trace של ריצת `review` לקובץ JSON: ה־`run_id`, סוג המודל, ושורה לכל צעד
+(הפעולה, הכלי, הארגומנטים, כל ניסיון, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה), לכל סוף ריצה של סוכן
+(הסטטוס) ולסוף הריצה (סטטוס הדוח). בכל שורה יש `run_id`. אין בקובץ מפתחות, ואין נתיבים מחוץ לפרויקט.
+
+`--simulate-transient <tool>:<n>` הוא **MOCK לדמו בלבד**: הכלי נכשל בשגיאה זמנית (`timeout`) ב־`n` הניסיונות
+הראשונים שלו, ואז הכלי האמיתי רץ (`tools/mocks.py`). הסוכנים לא יודעים על זה, והקריאה עוברת את כל הבדיקות הרגילות.
+
+שלוש הפקודות שיצרו את הקבצים המדומים ב־`docs/traces/`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
+.venv\Scripts\python.exe main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
+.venv/bin/python main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+.venv/bin/python main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
+```
+
+ב־`transient_failure_run.json` רואים שב־`run_bandit` ניסיון 1 נכשל ב־`timeout`, ניסיון 2 הצליח, והריצה ממשיכה עד הסוף.
+הניסיון שנכשל עלה צעד, ולכן הצעד הבא של ה־pen_tester הוא 4 ולא 3. קוד היציאה הוא 1, כי יש ממצאים אמיתיים.
+
+הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שלוש הפקודות מחדש
+ומשווה את המבנה (סטטוסים, כלים וניסיונות) לקבצים השמורים, כך שהם לא יכולים להתרחק מהקוד.
+
+קובץ שלישי, `docs/traces/normal_run_llm.json`, הוא **ריצה של מודל אמיתי** (צריך מפתחות ב־`.env`). הכותרת שלו אומרת את זה,
+ואין לו טסט, כי מודל אמיתי יכול לקחת צעדים אחרים בכל ריצה. בריצה השמורה כל שלושת הסוכנים עבדו, והדוח `complete`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
+```
+
+## השוואת הקשר: full מול reduced
+
+`--context full|reduced` קובע כמה הקשר pen_tester עם מודל אמיתי מקבל (ברירת מחדל: `full`):
+- `full`: כל הצעדים הקודמים וכל הקובץ;
+- `reduced`: רק הצעד האחרון, ו־±5 שורות סביב כל ממצא.
+
+הניסוי שואל אם הממצא בשורה 24 של `samples/context_far.py` אמיתי. הוא שומר כמה הודעות ותווים נשלחו, את ה־verdict, אם הוא נכון,
+ואילו שורות המודל לא ראה. ‏`--model llm` כותב ל־`docs/context_comparison.json`, ו־`--model scripted` (בלי מפתח, רק גדלים) ל־`docs/context_comparison_scripted.json`:
+
+```
+# Windows
+.venv\Scripts\python.exe experiments/context_compare.py --model llm --runs 3
+.venv\Scripts\python.exe experiments/context_compare.py --model scripted
+
+# macOS / Linux
+.venv/bin/python experiments/context_compare.py --model llm --runs 3
+.venv/bin/python experiments/context_compare.py --model scripted
+```
+
+התוצאות של הריצה האמיתית מופיעות ב־`docs/ARCHITECTURE.md`, סעיף 1ד.
+
 ## הרצת הטסטים
 
 פקודה אחת, בלי מפתח, בלי רשת ובלי עלות (המודלים בטסטים מדומים):
@@ -218,11 +331,12 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # Windows
 .venv\Scripts\python.exe -m pytest -q
 
-# Linux
+# macOS / Linux
 .venv/bin/python -m pytest -q
 
-# Colab
-!python -m pytest -q
+# Colab (the same Python that %pip installed into)
+import sys
+!{sys.executable} -m pytest -q
 ```
 
 הממצאים הצפויים לכל קובץ דוגמה מופיעים ב־`samples/EXPECTED.md`.

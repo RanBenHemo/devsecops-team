@@ -6,6 +6,7 @@ import config
 from agents.developer import Developer
 from models.base import DecisionModel
 from models.scripted import ScriptedDeveloperModel
+from tools.errors import failure
 
 LOGIN = "samples/login.py"
 
@@ -159,11 +160,11 @@ def test_developer_cannot_call_analyze_code():
 
     run = fix(model, SQL)
 
-    assert run["runs"][0]["trace"][0]["observation"] == {"ok": False, "error": "tool_not_allowed"}
+    assert run["runs"][0]["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 
 
 def test_budget_is_fresh_for_each_finding():
-    reads = [read()] * 4
+    reads = [read(1, end) for end in (2, 3, 4, 5)]  # four different reads: the same read again is loop_detected
     model = PlanModel({"F1": reads + [skipped("F1", "done")], "F2": reads + [skipped("F2", "done")]})
 
     run = fix(model, SECRET, SQL)

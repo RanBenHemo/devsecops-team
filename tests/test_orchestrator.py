@@ -322,6 +322,7 @@ def test_a_bandit_only_finding_gets_one_attempt_and_no_retry(calc_project):
 
 class ApprovingTester:
     """Says approve with every check passed, to show the orchestrator itself never makes a Bandit-only card ready."""
+    name = "tester"  # like every agent: the orchestrator counts the model requests by agent name
     model = ScriptedTesterModel()
 
     def verify_one(self, file_path, finding, proposal, keep_work=False):

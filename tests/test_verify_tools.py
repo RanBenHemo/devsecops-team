@@ -4,6 +4,7 @@ import pytest
 
 import config
 from tools import verify_tools
+from tools.errors import ToolError, failure
 from tools.registry import execute
 from tools.verify_tools import rescan, run_behavior_tests
 from tools.workspace import copy_folder, create_copy, read_meta, remove_copy
@@ -215,23 +216,23 @@ def tool(name, args):
     ("read_snippet", {"file_path": "samples/login.py", "start_line": 1, "end_line": 2}),
 ])
 def test_tester_may_not_use_other_agents_tools(name, args):
-    assert execute("tester", tool(name, args), config.PROJECT_ROOT) == {"ok": False, "error": "tool_not_allowed"}
+    assert execute("tester", tool(name, args), config.PROJECT_ROOT) == failure("tool_not_allowed", 0)
 
 
 def test_other_agents_may_not_use_the_tester_tools():
     for agent in ("pen_tester", "developer"):
         result = execute(agent, tool("rescan", {"copy_id": "run-00000000"}), config.PROJECT_ROOT)
-        assert result == {"ok": False, "error": "tool_not_allowed"}
+        assert result == failure("tool_not_allowed", 0)
 
 
 @pytest.mark.parametrize("args, error", [
     ({"copy_id": 7}, "invalid_arguments"),
-    ({"copy_id": "../samples"}, "unknown_copy"),
+    ({"copy_id": "../samples"}, "invalid_arguments"),  # not the copy id format: the contract refuses it
     ({"copy_id": "run-00000000"}, "unknown_copy"),
 ])
 def test_tester_tools_check_the_copy_id(work_dir, args, error):
     for name in ("rescan", "run_behavior_tests"):
-        assert execute("tester", tool(name, args), config.PROJECT_ROOT) == {"ok": False, "error": error}
+        assert execute("tester", tool(name, args), config.PROJECT_ROOT) == failure(error, 0)
 
 
 def test_rescan_a_change_far_from_the_finding_is_not_closed(work_dir):
@@ -378,7 +379,26 @@ def test_a_copy_knows_every_name_of_a_merged_finding(work_dir):
 
 
 def test_rescan_returns_a_bandit_error(work_dir, monkeypatch):
-    monkeypatch.setattr(verify_tools, "run_bandit", lambda path: {"ok": False, "error": "timeout"})
+    monkeypatch.setattr(verify_tools, "run_bandit", lambda path: {"ok": False, "error": "bandit_failed"})
     copy_id = create_copy("samples/login.py", SQL, GOOD_SQL_FIX)["copy_id"]
 
-    assert rescan(copy_id) == {"ok": False, "error": "run_bandit: timeout"}
+    assert rescan(copy_id) == {"ok": False, "error": "bandit_failed"}
+
+
+def test_a_bandit_timeout_in_rescan_is_retried_by_the_registry(work_dir, monkeypatch):
+    calls = []
+
+    def bandit_times_out_once(path):
+        calls.append(path)
+        if len(calls) == 1:
+            raise ToolError("timeout")
+        return {"ok": True, "findings": []}
+
+    monkeypatch.setattr(verify_tools, "run_bandit", bandit_times_out_once)
+    copy_id = create_copy("samples/login.py", SQL, GOOD_SQL_FIX)["copy_id"]
+    attempts = []
+
+    result = execute("tester", tool("rescan", {"copy_id": copy_id}), config.PROJECT_ROOT, attempts_log=attempts)
+
+    assert result["ok"] is True
+    assert [a.get("error", "ok") for a in attempts] == ["timeout", "ok"]

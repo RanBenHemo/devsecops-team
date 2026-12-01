@@ -27,5 +27,9 @@ class DecisionModel:
         """Give the model the run's Deadline. Only LLM models need it (for their requests)."""
 
     def request_count(self):
-        """Real model API requests made so far. Only LLM models make any."""
+        """Real model API requests made in this run. Only LLM models make any."""
         return 0
+
+    def start_run(self):
+        """A new review run starts: forget the counts of the last one. A model keeps no
+        history of its own; everything it sees comes from the agent's state."""

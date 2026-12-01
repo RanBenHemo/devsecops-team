@@ -22,9 +22,10 @@ DEFAULT_MODELS = {
     "groq": "openai/gpt-oss-120b",
     # The bigger Flash models timed out or returned 503 when tested; flash-lite answered in ~1.5s.
     "gemini": "gemini-3.1-flash-lite",
-    # A free model from a third family (Cohere), so the tester does not share the developer's blind spots.
-    # The free Nemotron endpoint returned 404 "Provider returned error" when tested.
-    "openrouter": "cohere/north-mini-code:free",
+    # A free model from a third family (NVIDIA), so the tester does not share the developer's blind spots.
+    # cohere/north-mini-code:free, the earlier default, returned 404 in step M5 (the free model was removed).
+    # Free OpenRouter models come and go; OPENROUTER_MODEL in .env picks another one.
+    "openrouter": "nvidia/nemotron-3-ultra-550b-a55b:free",
 }
 
 # Statuses that may pass if we wait (rate limit, server trouble). 400/401/403/404 never do.
@@ -118,6 +119,25 @@ def trailing_json(text):
     return None
 
 
+def choose_answer(content, reasoning):
+    """The answer text to parse: the content, or the action that ends the reasoning.
+
+    gpt-oss on Groq sometimes writes its action at the end of the "reasoning" field:
+    - with empty content (seen in step 6);
+    - or with a tool call there, and then content written as if that tool had
+      already run, from a result it imagined (seen in step M5). The tool call it
+      really chose is the one in the reasoning, so it comes first.
+    Only a JSON object that ends the reasoning is used; the agent still checks it
+    like any other action.
+    """
+    from_reasoning = trailing_json(reasoning)
+    if not content or not content.strip():
+        return from_reasoning or content
+    if from_reasoning and json.loads(from_reasoning).get("kind") == "tool":
+        return from_reasoning
+    return content
+
+
 class LLMClient:
     def __init__(self, provider, transport=None, timeout=config.HTTP_TIMEOUT, sleep=None, clock=None):
         self.provider = provider
@@ -166,11 +186,7 @@ class LLMClient:
             content = message["content"]
         except (ValueError, KeyError, IndexError, TypeError):
             raise LLMError("bad_response") from None
-        if not content or not content.strip():
-            # gpt-oss on Groq sometimes writes its whole answer, action included, in the
-            # "reasoning" field and leaves content empty. Use only a JSON object that ends
-            # the reasoning; the agent still checks it like any other action.
-            content = trailing_json(message.get("reasoning")) or content
+        content = choose_answer(content, message.get("reasoning"))
         if not isinstance(content, str):
             raise LLMError("bad_response")
         return content

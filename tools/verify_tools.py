@@ -52,9 +52,9 @@ def scan_both(path):
     code = analyze_code(path)
     if not code["ok"]:
         return code
-    bandit = run_bandit(path)
+    bandit = run_bandit(path)  # a Bandit timeout raises ToolError, and the registry retries rescan
     if not bandit["ok"]:
-        return {"ok": False, "error": f"run_bandit: {bandit['error']}"}
+        return bandit
     return {"ok": True, "findings": merge_findings(code["findings"], bandit["findings"])}
 
 
@@ -165,6 +165,7 @@ def _run_pytest(folder, env, args):
         done = subprocess.run(command, cwd=folder, env=env, capture_output=True, text=True,
                               timeout=config.BEHAVIOR_TIMEOUT)
     except subprocess.TimeoutExpired:
+        # Not a temporary tool error: the patched code itself may hang, and it would hang again.
         return {"result": "failed", "output": f"timeout after {config.BEHAVIOR_TIMEOUT}s"}
     # pytest exit codes: 0 all passed, 5 no test matched (no attack test for this rule).
     result = {0: "passed", 5: "not_available"}.get(done.returncode, "failed")

@@ -7,6 +7,7 @@ from agents.tester import Tester
 from models.base import DecisionModel
 from models.llm_adapter import LLMError
 from models.scripted import ScriptedTesterModel
+from tools.errors import failure
 from tools.workspace import copy_folder
 
 LOGIN = config.PROJECT_ROOT / "samples" / "login.py"
@@ -156,11 +157,13 @@ def test_tester_asking_for_other_tools_is_not_allowed(name, args):
 
     run = verify(PlanModel(asks, final("human", "could not check")), GOOD_SQL)
 
-    assert run["runs"][0]["trace"][0]["observation"] == {"ok": False, "error": "tool_not_allowed"}
+    assert run["runs"][0]["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 
 
 def test_running_out_of_steps_is_budget_exhausted():
-    run = verify(PlanModel(RESCAN, RESCAN, RESCAN, RESCAN), GOOD_SQL)
+    # A copy id that does not exist fails every time, so the repeat check never stops it.
+    missing = {"kind": "tool", "name": "rescan", "args": {"copy_id": "run-00000000"}}
+    run = verify(PlanModel(missing, missing, missing, missing), GOOD_SQL)
 
     assert run["status"] == "budget_exhausted"
     assert run["result"]["verifications"][0]["verdict"] == "human"

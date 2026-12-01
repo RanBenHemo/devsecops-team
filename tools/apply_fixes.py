@@ -1,17 +1,21 @@
 """main.py apply: write chosen ready fixes from a review report into the file.
 
-Run only by a human; no agent can call it (it is not in the registry). Nothing
+Run only by a human; no agent can call it (its contract in tools/contracts.py
+allows no agent, and main.py checks that contract before calling). Nothing
 is written unless every check passes on a combined copy in WORK_DIR first, and
-nothing is ever committed.
+nothing is ever committed. The write is atomic: a temporary file, then os.replace.
 """
 
 import difflib
 import json
+import os
 from pathlib import Path
 
+import config
 import reports
+from tools import registry
 from tools.patch_tools import apply_changes
-from tools.verify_tools import failed_checks, rescan, run_behavior_tests
+from tools.verify_tools import failed_checks
 from tools.workspace import create_combined_copy, remove_copy, resolve_in_project
 
 
@@ -57,10 +61,33 @@ def apply_report(report_path, ids):
     if reports.file_sha256(source) != report["sha256"]:  # changed while the checks ran
         return _refuse("the file changed during the checks")
 
-    source.write_text("".join(change["patched"]), encoding="utf-8", newline="")
-    diff = "".join(difflib.unified_diff(change["lines"], change["patched"],
+    if not write_atomically(source, "".join(change["patched"])):
+        return _refuse(f"could not write the file after {config.MAX_ATTEMPTS} attempts; it was not changed")
+    diff ="".join(difflib.unified_diff(change["lines"], change["patched"],
                                         fromfile=f"a/{report['file']}", tofile=f"b/{report['file']}"))
     return {"ok": True, "file": report["file"], "ids": [c["id"] for c in chosen], "diff": diff}
+
+
+def write_atomically(path, text):
+    """Write a temporary file next to path, then os.replace it over path in one move.
+
+    A failed write never leaves half a file. An OSError is temporary, so it is tried
+    again, up to MAX_ATTEMPTS. Returns True when the file was written.
+    """
+    temp = path.with_name(f".{path.name}.apply-tmp")
+    for attempt in range(1, config.MAX_ATTEMPTS + 1):
+        try:
+            temp.write_text(text, encoding="utf-8", newline="")
+            os.replace(temp, path)
+            return True
+        except OSError:
+            if attempt < config.MAX_ATTEMPTS:
+                registry.sleep(registry.RETRY_WAITS[attempt - 1])
+    try:
+        temp.unlink(missing_ok=True)  # our own temporary file, never the target
+    except OSError:
+        pass
+    return False
 
 
 def _check_combined(file_path, chosen):
@@ -70,8 +97,8 @@ def _check_combined(file_path, chosen):
     if not copy["ok"]:
         return [f"could not make the combined copy: {copy['error']}"]
     try:
-        scan = rescan(copy["copy_id"])
-        tests = run_behavior_tests(copy["copy_id"])
+        scan = registry.call_tool("rescan", {"copy_id": copy["copy_id"]})  # with retries
+        tests = registry.call_tool("run_behavior_tests", {"copy_id": copy["copy_id"]})
     finally:
         remove_copy(copy["copy_id"])
     checks = {"closed": None, "new_findings": None, "works": "not_run", "attack": "not_run", "errors": []}

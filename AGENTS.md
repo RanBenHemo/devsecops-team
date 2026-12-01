@@ -18,7 +18,7 @@ A human approves every change to the original code. The team will later check th
 
 ## Design rules
 - One file per agent in `agents/`, tools in `tools/`, model adapters in `models/`.
-- The model chooses, the application enforces: every tool call is checked against an allowlist before it runs, there is a `max_steps` limit, and every run ends with a status: `final`, `clarify`, `budget_exhausted` or `invalid_action`.
+- The model chooses, the application enforces: every tool call is checked against an allowlist before it runs, there is a `max_steps` limit, and every run ends with a status: `final`, `clarify`, `budget_exhausted`, `invalid_action` or `loop_detected` (the same successful tool call again).
 - Agents never modify the user's original file. They return a report or a diff.
 - No secrets in code. API keys live only in `.env`, which is git-ignored.
 - Keep the code simple and readable. This is a student project.

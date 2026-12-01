@@ -15,11 +15,26 @@ DEVELOPER_MAX_STEPS = 5
 # The tester gets a fresh budget for each proposal it checks.
 TESTER_MAX_STEPS = 4
 
+# The single agent (agents/solo.py) gets this budget for each run: the scan, each fix, each check.
+SOLO_MAX_STEPS = 5
+
 # Seconds for one Bandit scan of one file.
 BANDIT_TIMEOUT = 30
 
+# A tool that fails with a temporary error (tools/errors.py) runs at most this many times in all.
+# Every attempt costs the agent one step of its budget (lesson 4).
+MAX_ATTEMPTS = 3
+
 # Files larger than this are not analyzed.
 MAX_FILE_BYTES = 200_000
+
+# What the pen_tester's LLM sees in each step (main.py --context, experiments/context_compare.py):
+#   full    - every earlier step in full, and the whole file under review
+#   reduced - the task, the last step only, and the five lines around each finding
+CONTEXT_MODES = ("full", "reduced")
+CONTEXT_MODE = "full"
+# In full mode a longer file is not sent; the model then sees only the context of each finding.
+MAX_WHOLE_FILE_CHARS = 20_000
 
 # Seconds to wait for a model API answer: a hard limit for the whole request.
 HTTP_TIMEOUT = 30

@@ -14,16 +14,22 @@ every rule is still enforced by the agents and the application.
 
 A finding that only Bandit reported has no attack test, so it can never be
 proven fixed: it gets one attempt (no retry), and its card is always needs_you.
+
+Runs (lesson 5): one review run is one conversation, with its own run_id. The
+graph is compiled once with a checkpointer (InMemorySaver), and every invoke
+passes thread_id = run_id, so LangGraph keeps each run's state apart and
+graph.get_state(run_config(run_id)) reads one run. The model never sees or
+chooses the run_id.
 """
 
-from typing import TypedDict
-
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 import reports
+from state import ReviewState, new_run_id
 from tools.findings import only_bandit
-from tools.verify_tools import run_behavior_tests
-from tools.workspace import create_original_copy, remove_copy, resolve_in_project
+from tools.registry import call_tool
+from tools.workspace import create_original_copy, end_run, remove_copy, resolve_in_project, start_run
 
 MAX_ATTEMPTS = 3
 BANDIT_ONLY_ATTEMPTS = 1  # no attack test can prove the fix, so a retry would not prove more
@@ -32,21 +38,9 @@ RECURSION_LIMIT = 100
 DEADLINE_REASON = "run deadline passed"
 
 
-class ReviewState(TypedDict, total=False):
-    file_path: str
-    sha256: str | None
-    findings_report: dict | None
-    queue: list            # real findings not started yet
-    finding: dict | None   # the finding being worked on
-    attack_before: str     # its attack test on an unchanged copy of the original
-    attempts: list         # its attempts: {"number", "proposal", "verification", "feedback"}
-    proposal: dict | None  # the latest proposal, waiting for verify
-    outcome: str           # what develop or verify decided; read by the conditional edges
-    cards: list
-    not_done: list
-    stop_reason: str | None
-    runs: dict             # the traces of every agent run, for --trace
-    final_report: dict
+def run_config(run_id):
+    """The LangGraph config of one run: its thread is the run_id."""
+    return {"configurable": {"thread_id": run_id}, "recursion_limit": RECURSION_LIMIT}
 
 
 class Orchestrator:
@@ -79,14 +73,32 @@ class Orchestrator:
         graph.add_conditional_edges("verify", self.after_verify, {
             "retry, attempts left": "develop", "approve: ready, or needs_you": "next_finding", "stop": "report"})
         graph.add_edge("report", END)
-        return graph.compile()
+        # The checkpointer keeps the state of each thread (= each run) in memory, apart from the others.
+        return graph.compile(checkpointer=InMemorySaver())
 
-    def review(self, file_path):
-        """Run the whole graph on one file. Returns the final state; the report is in final_report."""
-        start = {"file_path": file_path, "queue": [], "finding": None, "attempts": [], "proposal": None,
-                 "cards": [], "not_done": [], "stop_reason": None,
+    def review(self, file_path, run_id=None):
+        """Run the whole graph on one file, as a new run. Returns the final state; the report is in final_report.
+
+        run_id is made here if the application did not make one. Every run starts from a fresh
+        state, the agents' models forget the counts of the last run, and the copies of this run
+        live in their own folder (tools/workspace.py).
+        """
+        run_id = run_id or new_run_id()
+        start = {"run_id": run_id, "file_path": file_path, "queue": [], "finding": None, "attempts": [],
+                 "proposal": None, "cards": [], "not_done": [], "stop_reason": None,
                  "runs": {"pen_tester": None, "developer": [], "tester": []}}
-        return self.graph.invoke(start, {"recursion_limit": RECURSION_LIMIT})
+        for agent in (self.pen_tester, self.developer, self.tester):
+            agent.model.start_run()
+        start_run(run_id)
+        try:
+            return self.run_steps(start, run_id)
+        finally:
+            end_run(self.keep_work)
+
+    def run_steps(self, start, run_id):
+        """Run the nodes from the start state to the report. The team uses the graph;
+        solo_flow.py replaces this with a plain loop over the same nodes."""
+        return self.graph.invoke(start, run_config(run_id))
 
     # ---------- nodes ----------
 
@@ -100,9 +112,9 @@ class Orchestrator:
             if self.out_of_time():
                 reason = DEADLINE_REASON
             elif run["status"] == "final":
-                reason = f"pen_tester: {run['result']['error']}"
+                reason = f"{self.pen_tester.name}: {run['result']['error']}"
             else:
-                reason = f"pen_tester: {run['status']} ({run['result']})"
+                reason = f"{self.pen_tester.name}: {run['status']} ({run['result']})"
             return {"runs": runs, "sha256": sha256, "findings_report": None, "stop_reason": reason,
                     "not_done": ["all findings"]}
         real = [f for f in run["result"]["findings"] if f["verdict"] == "real"]
@@ -130,8 +142,8 @@ class Orchestrator:
         run = self.developer.fix_one(state["file_path"], finding, feedback, previous)
         runs = self._add_run(state, "developer", finding["id"], number, run["status"], run["trace"])
 
-        if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached
-            return {"runs": runs, "stop_reason": f"developer: {run['result']['error']}", "outcome": "stop"}
+        if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
+            return {"runs": runs, "stop_reason": f"{self.developer.name}: {run['result']['error']}", "outcome": "stop"}
         if run["status"] == "final":
             proposal = run["result"]
             if proposal["status"] == "proposed":
@@ -162,8 +174,8 @@ class Orchestrator:
         if checked["run"] is not None:
             run = checked["run"]
             runs = self._add_run(state, "tester", finding["id"], number, run["status"], run["trace"], run["copy_id"])
-        if "error" in checked:  # the model could not be reached
-            return {"runs": runs, "stop_reason": f"tester: {checked['error']}", "outcome": "stop"}
+        if "error" in checked:  # the model could not be reached, or a tool failed on every attempt
+            return {"runs": runs, "stop_reason": f"{self.tester.name}: {checked['error']}", "outcome": "stop"}
         if checked["status"] == "budget_exhausted" and self.out_of_time():
             return {"runs": runs, "stop_reason": DEADLINE_REASON, "outcome": "stop"}
 
@@ -195,11 +207,11 @@ class Orchestrator:
             status = "no_findings"
         else:
             status = "complete"
-        requests = {name: agent.model.request_count()
-                    for name, agent in (("pen_tester", self.pen_tester), ("developer", self.developer),
-                                        ("tester", self.tester))}
+        # Requests per agent name. The single agent plays all three roles, so it has one entry.
+        requests = {agent.name: agent.model.request_count()
+                    for agent in (self.pen_tester, self.developer, self.tester)}
         final_report = reports.build_report(state["file_path"], state.get("sha256"), state["cards"], not_done,
-                                            state["stop_reason"], status, requests)
+                                            state["stop_reason"], status, requests, state["run_id"])
         return {"final_report": final_report, "not_done": not_done}
 
     # ---------- conditional edges: they only choose the next node ----------
@@ -241,7 +253,7 @@ class Orchestrator:
         if not copy["ok"]:
             return "not_run"
         try:
-            result = run_behavior_tests(copy["copy_id"])
+            result = call_tool("run_behavior_tests", {"copy_id": copy["copy_id"]})  # with retries
         finally:
             if not self.keep_work:
                 remove_copy(copy["copy_id"])

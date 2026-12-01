@@ -1,6 +1,70 @@
-"""Data shapes that agents return."""
+"""Data shapes: the state of one review run (ReviewState), and what agents return."""
 
+import re
+import uuid
 from dataclasses import asdict, dataclass, field
+from typing import TypedDict
+
+# A run id: 8 hex characters, made by the application (new_run_id), never by a model.
+RUN_ID = re.compile(r"^[0-9a-f]{8}$")
+
+
+def new_run_id():
+    return uuid.uuid4().hex[:8]
+
+
+def phase(agent_state):
+    """Which part of the work an agent run does, from the state the application gave it:
+    verify (a patched copy to check), fix (a finding to fix) or scan (a file to scan).
+    The single agent (agents/solo.py) and its scripted model use it to pick the rules."""
+    if agent_state.get("copy_id"):
+        return "verify"
+    if agent_state.get("finding"):
+        return "fix"
+    return "scan"
+
+
+class ReviewState(TypedDict, total=False):
+    """The state of ONE review run (one conversation), shared by the nodes of the graph.
+
+    The orchestrator makes a fresh one for every run, and LangGraph keeps it under
+    thread_id = run_id (InMemorySaver), so two runs never share a state. Nothing in
+    it is kept after the run except the report the application writes to reports/.
+    Each node returns only the keys it changes.
+    """
+
+    run_id: str
+    """The run's id. Made by the application when the run starts; never changes."""
+    file_path: str
+    """The file under review, as the user gave it. Set at the start; never changes."""
+    sha256: str | None
+    """The sha256 of the original file. Written by scan; apply checks it later."""
+    findings_report: dict | None
+    """pen_tester's report, or None if its run failed. Written once, by scan."""
+    queue: list
+    """Real findings not started yet. Filled by scan; next_finding takes them one by one."""
+    finding: dict | None
+    """The finding being worked on. Set by next_finding; None when none is left."""
+    attack_before: str
+    """Its attack test on an unchanged copy (expected: failed). Set by next_finding."""
+    attempts: list
+    """Its attempts so far: {"number", "proposal", "verification", "feedback"}.
+    Emptied by next_finding; develop and verify add one per attempt."""
+    proposal: dict | None
+    """The developer's latest proposal, waiting for verify. Set by develop; cleared on a retry."""
+    outcome: str
+    """What develop or verify decided (verify, develop, done, stop). Read only by the conditional edges."""
+    cards: list
+    """One decision card per finished finding. develop and verify add them."""
+    not_done: list
+    """Findings that were not finished. scan sets it if it fails; report adds the rest."""
+    stop_reason: str | None
+    """Why the run stopped early (a deadline or an agent error), or None. Set by any node that stops."""
+    runs: dict
+    """The traces of every agent run in this run. scan, develop and verify add theirs."""
+    final_report: dict
+    """The report for the human. Written once, by report, at the end."""
+
 
 REPORT_STATUSES = ("findings", "no_findings", "input_error")
 PROPOSAL_STATUSES = ("proposed", "skipped")
