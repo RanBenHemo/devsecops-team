@@ -455,7 +455,7 @@ flowchart LR
 | `scripts/draw_graph.py` | ‏`team_graph()` (הגרף של הצוות, עם המודלים המדומים) ו־`draw_graph()`, שכותב את `docs/graph.png` עם `draw_mermaid_png()`. צריך רשת (mermaid.ink); אם הציור נכשל, מדפיס את טקסט ה־Mermaid ויוצא עם 1. | ⚙️ |
 | `docs/graph.png` | הגרף של הצוות כתמונה, שנוצר עם `scripts/draw_graph.py`. המחברת מציגה אותו כשאין רשת. | ⚙️ |
 | `docs/milestone1.md` | סיכום אבן דרך 1 (עד 2 עמודים): החלטת ההרצה, סכמת ה־State, השוואת ההקשר, צוות מול סוכן יחיד, שינויים, שיעורים, מגבלות ומי עשה מה. | ⚙️ |
-| `docs/ai_usage.md` | נספח השימוש ב־AI: כלי ה־AI בפיתוח (מתוך `git log` ויומן Claude Code) והמודלים שהסוכנים משתמשים בהם. | ⚙️ |
+| `docs/ai_usage.md` | נספח השימוש ב־AI: כלי ה־AI בפיתוח (מתוך `git log`, יומן Claude Code והשיחות ב־claude.ai) והמודלים שהסוכנים משתמשים בהם. | ⚙️ |
 | `tests/test_draw_graph.py` | טסטים ל־`scripts/draw_graph.py` בלי רשת: כל הצמתים בגרף, ‏`draw_graph` שומר את ה־PNG שקיבל, ו־`main` מדפיס את טקסט ה־Mermaid כשהציור נכשל. | 🧪 |
 
 ## 4. איך ריצה אחת עובדת
