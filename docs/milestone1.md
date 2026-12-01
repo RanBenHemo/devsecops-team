@@ -1,27 +1,23 @@
 # אבן דרך 1 – DevSecOps Agent Team
 
-**רן בן חמו (Ran Ben Hemo), חן קדוש (Chen Kadosh)**
-
-שלושה סוכנים (pen_tester, ‏developer, ‏tester) מוצאים חולשה בקוד Python, מציעים diff קטן ובודקים אותו על עותק. אדם מאשר כל שינוי (`main.py apply`). **טסטים:** ‏595 עוברים (‏1.12.2026; לפני אבן הדרך: 354), מתוכם 80 ב־`tests/tools/`, לפחות 10 לכל כלי.
+**רן בן חמו, חן קדוש.** שלושה סוכנים (pen_tester, ‏developer, ‏tester) מוצאים חולשה בקוד Python, מציעים diff ובודקים אותו על עותק; אדם מאשר כל שינוי. **טסטים:** ‏595 עוברים (‏1.12.2026; לפני אבן הדרך: 354), מתוכם 80 ב־`tests/tools/`, לפחות 10 לכל כלי.
 
 ## 1. מי מחליט לקרוא לכלי, ולפי מה
 
-**המודל בוחר, האפליקציה אוכפת.** המודל רק מבקש פעולה (`tool`, ‏`final`, ‏`clarify`). האפליקציה בודקת תקציב צעדים וקריאה חוזרת (`loop_detected`), וה־registry בודק allowlist לכל סוכן (‏`apply` לא נמצא באף אחד) וקלט תקין (pydantic). הכלי רץ עם timeout; שגיאה זמנית: עד 3 ניסיונות, כל אחד עולה צעד. **שגיאה קבועה חוזרת למודל** לתיקון; **timeout בטסט התנהגות הוא כישלון**, כי אולי הקוד המתוקן נתקע.
+**המודל בוחר, האפליקציה אוכפת.** המודל מבקש פעולה; האפליקציה בודקת תקציב, חזרה, allowlist וקלט. הכלי רץ עם timeout ועד 3 ניסיונות; **שגיאה קבועה חוזרת למודל**.
 
 ## 2. סכמת ה־State, ולמה
 
-`ReviewState` (‏`TypedDict` ב־`state.py`, עם docstring לכל שדה), אחד לכל ריצה: ‏`run_id`, הקובץ, ה־sha256, הממצאים, הניסיונות, הכרטיסים והדוח. ‏`InMemorySaver` עם `thread_id = run_id`, ולכן ריצות לא מתערבבות. בין ריצות נשמרים רק הדוחות, ואף מודל לא קורא אותם.
+`ReviewState` (‏`TypedDict` ב־`state.py`), אחד לכל ריצה: ‏`run_id`, הקובץ, ה־sha256, הממצאים, הניסיונות, הכרטיסים והדוח. ‏`InMemorySaver` עם `thread_id = run_id`: ריצות לא מתערבבות.
 
 ## 3. השוואת הקשר: full מול reduced
 
-‏`shell=True` בשורה 24 של `samples/context_far.py` לא אמיתי: הפקודה קבועה (שורות 5–6, ‏39, ‏43). ‏`openai/gpt-oss-120b`, ‏3 ריצות לכל מצב (`docs/context_comparison.json`).
+‏`shell=True` בשורה 24 של `samples/context_far.py` לא אמיתי: הפקודה קבועה (שורות 5–6, ‏39, ‏43); ב־reduced הן חסרו, והמודל שפט רק לפי `shell=True` על משתנה. ‏`openai/gpt-oss-120b`, ‏3 ריצות לכל מצב (`docs/context_comparison.json`).
 
 | מצב | תווים | approx_tokens | שורות דרושות | תוצאה |
 |---|---|---|---|---|
 | full | 12,783 | 3,196 | 27/27 | נכון ב־2/3; ריצה 2: ‏`clarify` |
 | reduced | 8,939 | 2,235 | 7/27 | `real` (שגוי) ב־3/3 |
-
-ב־reduced אבדו השורות 5–6, 39 ו־43, והמודל שפט רק לפי `shell=True` על משתנה.
 
 ## 4. צוות מול סוכן יחיד (`--team single`, על `samples/login.py`)
 
@@ -40,16 +36,13 @@ timeout של Bandit: שגיאה זמנית; ‏`apply` אטומי; חדש: ‏`-
 
 | שיעור | מה לקחנו, ואיפה בקוד |
 |---|---|
-| 1 | **לולאת הסוכן:** החלטה, הרצה, תצפית, עצירה (`final`, ‏`clarify`, ‏`budget_exhausted`, ‏`invalid_action`); allowlist בהרצה; תקציב צעדים. ‏`agents/base_agent.py`, ‏`tools/registry.py` (`execute`), ‏`config.py` |
-| 2 | **כלים:** חוזה (שם, תיאור, סכמות קלט ופלט); קלט תקין מול הרשאה; שגיאות עם `retryable`; זמן וניסיונות מוגבלים; התיאור הוא הממשק. ‏`tools/contracts.py`, ‏`tools/errors.py`, ‏`tools/registry.py` (`call_tool`), ‏`tests/tools/` |
-| 3 | **State וזיכרון:** סכמת State בקוד; ‏`thread_id` ושיחות נפרדות; State מול זיכרון; full מול reduced, ‏approx_tokens. ‏`state.py`, ‏`orchestrator.py` (`thread_id = run_id`), ‏`tests/test_runs.py`, ‏`experiments/context_compare.py` |
-
-‏`ToolError`, ‏`done_calls` (שיעור 4) ו־`InMemorySaver` (שיעור 5): השמות שלנו לרעיונות משיעורים 1–3.
+| 1 | **לולאת הסוכן** ותקציב צעדים: ‏`agents/base_agent.py`, ‏`tools/registry.py` |
+| 2 | **כלים כחוזה**, שגיאות וניסיונות: ‏`tools/contracts.py`, ‏`tests/tools/` |
+| 3 | **State וזיכרון**, full מול reduced: ‏`state.py`, ‏`experiments/context_compare.py` |
 
 ## 7. מגבלות ידועות (כולן: `ARCHITECTURE.md` §6)
 
-- השוואת ההקשר: 3 ריצות לכל מצב, על קובץ אחד וממצא אחד, ולכן לא כללית. לסוכן היחיד יש רק מודל מדומה, וכל שלב שלו מתחיל בלי הצעדים הקודמים (מודל אמיתי: אבן דרך 2).
-- אין timeout קשיח לכלים שרצים בתוך התהליך, ואין Docker וחסימת רשת לטסטי ההתנהגות.
+- ההשוואה על קובץ אחד; הסוכן היחיד רק מדומה; אין timeout קשיח לכלים בתהליך, ואין Docker.
 
 ## 8. מי עשה מה (‏AI: ‏`docs/ai_usage.md`)
 
