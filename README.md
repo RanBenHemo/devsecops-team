@@ -334,8 +334,9 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # macOS / Linux
 .venv/bin/python -m pytest -q
 
-# Colab
-!python -m pytest -q
+# Colab (the same Python that %pip installed into)
+import sys
+!{sys.executable} -m pytest -q
 ```
 
 הממצאים הצפויים לכל קובץ דוגמה מופיעים ב־`samples/EXPECTED.md`.
