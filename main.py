@@ -242,8 +242,9 @@ def add_context_flag(parser):
 
 def pen_tester_model(args):
     """Only the LLM model uses the context mode: it decides what is sent to the model."""
-    model_class = MODELS[args.model]["pen_tester"]
-    return model_class(context_mode=args.context) if args.model == "llm" else model_class()
+    if args.model == "llm":
+        return LLMPenTesterModel(context_mode=args.context)
+    return ScriptedPenTesterModel()
 
 
 def transient_spec(text):

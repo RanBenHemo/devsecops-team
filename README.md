@@ -9,17 +9,45 @@ Three AI agents that check Python code for security issues:
 
 Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
+פרויקט בקורס סוכני AI. רן בן חמו, חן קדוש.
+
+מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
+
+## מבנה הקבצים מול דף הדרישות
+
+דף הדרישות מציע מבנה `src/`. אצלנו כל סוכן, כלי ומתאם מודל נמצא בקובץ משלו (כך כתוב ב־`AGENTS.md`), ולכן המבנה מפוצל יותר:
+
+| בדף הדרישות | אצלנו | מה יש שם |
+|---|---|---|
+| `src/tools.py` | `tools/`, ובעיקר `tools/contracts.py` | החוזים של כל הכלים (pydantic, ‏`extra="forbid"`) וה־allowlist לכל סוכן. ה־registry (‏`tools/registry.py`) בודק כל קריאה ומריץ אותה עם timeout וניסיונות חוזרים. הכלים עצמם בקבצים נפרדים |
+| `src/state.py` | `state.py` | ‏`ReviewState`: ה־State של ריצת `review` אחת |
+| `src/agent.py` | `agents/base_agent.py` ו־`orchestrator.py` | ‏`base_agent.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) וכל הסטטוסים. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
+
+עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`experiments/` (ההשוואות) ו־`colab/` (המחברת).
+
 ## הרצה ב־Google Colab
 
 הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_milestone1.ipynb`. ב־Colab בוחרים Runtime → Run all.
 המחברת מורידה את הריפו, מתקינה את התלויות, מריצה את הטסטים ומריצה דמו עם המודל המדומה, בלי מפתח.
+אחר כך היא מציגה את שני קובצי ה־trace כטבלה, את השוואת ההקשר (המדומה מורצת, האמיתית נקראת מהקובץ השמור), את הצוות מול הסוכן היחיד ואת הגרף של הצוות.
+את הגרף היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png`. כדי ליצור את התמונה מחדש:
+
+```
+# Windows
+.venv\Scripts\python.exe scripts/draw_graph.py
+
+# macOS / Linux
+.venv/bin/python scripts/draw_graph.py
+```
+
 התא האחרון מריץ דמו עם מודל אמיתי, רק אם יש מפתחות ב־Colab Secrets (סמל המפתח בצד שמאל), עם השמות שב־`.env.example`.
 אם אין מפתח, הוא מדפיס שהדמו דולג ולא נכשל. המחברת לא מדפיסה אף מפתח.
 
 ## התקנה והרצה
 
 הקוד נבדק עם Python 3.13 על Windows, וצריך לרוץ גם על Linux (Colab) עם Python 3.12 ו־3.13.
-בכל מקום למטה יש פקודה ל־Windows ופקודה ל־Linux/Colab. ב־Colab אין צורך בסביבה וירטואלית: כותבים `python` במקום `.venv/bin/python`.
+בכל מקום למטה יש פקודה ל־Windows ופקודה ל־macOS/Linux (הפקודות זהות בשתי המערכות). ב־Colab אין צורך בסביבה וירטואלית: כותבים `!python` במקום `.venv/bin/python`.
+על macOS לא הרצנו בעצמנו, אבל הקוד לא משתמש בשום דבר שקיים רק ב־Windows.
 
 יצירת סביבה וירטואלית והתקנת התלויות:
 
@@ -28,7 +56,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# Linux
+# macOS / Linux
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
@@ -40,7 +68,7 @@ python3 -m venv .venv
 .venv\Scripts\python.exe main.py samples/login.py
 .venv\Scripts\python.exe main.py samples/login.py --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py
 .venv/bin/python main.py samples/login.py --trace
 ```
@@ -67,7 +95,7 @@ GROQ_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --model llm
 .venv\Scripts\python.exe main.py samples/login.py --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --model llm
 .venv/bin/python main.py samples/login.py --model llm --trace
 ```
@@ -87,7 +115,7 @@ GROQ_API_KEY=המפתח-שלכם
 # Windows
 .venv\Scripts\python.exe main.py samples/bandit_cases.py
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/bandit_cases.py
 ```
 
@@ -101,7 +129,7 @@ GROQ_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --fix
 .venv\Scripts\python.exe main.py samples/login.py --fix --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --fix
 .venv/bin/python main.py samples/login.py --fix --model llm --trace
 ```
@@ -140,7 +168,7 @@ GEMINI_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py samples/login.py --verify
 .venv\Scripts\python.exe main.py samples/injection.py --verify --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py samples/login.py --verify
 .venv/bin/python main.py samples/injection.py --verify --model llm --trace
 ```
@@ -166,7 +194,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv\Scripts\python.exe main.py review samples/login.py
 .venv\Scripts\python.exe main.py review samples/login.py --model llm --trace
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py review samples/login.py
 .venv/bin/python main.py review samples/login.py --model llm --trace
 ```
@@ -183,7 +211,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 # Windows
 .venv\Scripts\python.exe main.py apply reports/login-20261027-120000.json --ids F1,F2
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py apply reports/login-20261027-120000.json --ids F1,F2
 ```
 
@@ -204,7 +232,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # Windows
 .venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py review samples/login.py --team single --model scripted
 ```
 
@@ -214,7 +242,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # Windows
 .venv\Scripts\python.exe experiments/team_vs_single.py
 
-# Linux
+# macOS / Linux
 .venv/bin/python experiments/team_vs_single.py
 ```
 
@@ -251,7 +279,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 .venv\Scripts\python.exe main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
 .venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
 .venv/bin/python main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
 .venv/bin/python main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
@@ -270,7 +298,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # Windows
 .venv\Scripts\python.exe main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
 
-# Linux
+# macOS / Linux
 .venv/bin/python main.py review samples/login.py --model llm --trace-out docs/traces/normal_run_llm.json
 ```
 
@@ -288,7 +316,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 .venv\Scripts\python.exe experiments/context_compare.py --model llm --runs 3
 .venv\Scripts\python.exe experiments/context_compare.py --model scripted
 
-# Linux
+# macOS / Linux
 .venv/bin/python experiments/context_compare.py --model llm --runs 3
 .venv/bin/python experiments/context_compare.py --model scripted
 ```
@@ -303,7 +331,7 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 # Windows
 .venv\Scripts\python.exe -m pytest -q
 
-# Linux
+# macOS / Linux
 .venv/bin/python -m pytest -q
 
 # Colab
