@@ -6,11 +6,14 @@ match. Judging the context of a finding is what the real model adds in step 2.
 ScriptedDeveloperModel only fixes hardcoded_secret and skips the rest.
 
 ScriptedTesterModel runs both checks and approves only if all of them passed.
+
+ScriptedSoloModel, for the single agent, hands each phase to one of the three above.
 """
 
 import ast
 
 from models.base import DecisionModel
+from state import phase
 from tools.findings import merge_findings
 from tools.verify_tools import collect_checks, failed_checks
 
@@ -168,3 +171,15 @@ class ScriptedTesterModel(DecisionModel):
         if problems:
             verification.update(verdict="retry", feedback="Fix these checks: " + "; ".join(problems) + ".")
         return {"kind": "final", "text": f"Verdict: {verification['verdict']}.", "verification": verification}
+
+
+class ScriptedSoloModel(DecisionModel):
+    """The one model of the single agent (agents/solo.py). It decides nothing new: each phase
+    of the work gets the decisions of the scripted model of that role, unchanged."""
+
+    def __init__(self):
+        self.roles = {"scan": ScriptedPenTesterModel(), "fix": ScriptedDeveloperModel(),
+                      "verify": ScriptedTesterModel()}
+
+    def decide(self, state):
+        return self.roles[phase(state)].decide(state)

@@ -91,9 +91,14 @@ class Orchestrator:
             agent.model.start_run()
         start_run(run_id)
         try:
-            return self.graph.invoke(start, run_config(run_id))
+            return self.run_steps(start, run_id)
         finally:
             end_run(self.keep_work)
+
+    def run_steps(self, start, run_id):
+        """Run the nodes from the start state to the report. The team uses the graph;
+        solo_flow.py replaces this with a plain loop over the same nodes."""
+        return self.graph.invoke(start, run_config(run_id))
 
     # ---------- nodes ----------
 
@@ -107,9 +112,9 @@ class Orchestrator:
             if self.out_of_time():
                 reason = DEADLINE_REASON
             elif run["status"] == "final":
-                reason = f"pen_tester: {run['result']['error']}"
+                reason = f"{self.pen_tester.name}: {run['result']['error']}"
             else:
-                reason = f"pen_tester: {run['status']} ({run['result']})"
+                reason = f"{self.pen_tester.name}: {run['status']} ({run['result']})"
             return {"runs": runs, "sha256": sha256, "findings_report": None, "stop_reason": reason,
                     "not_done": ["all findings"]}
         real = [f for f in run["result"]["findings"] if f["verdict"] == "real"]
@@ -138,7 +143,7 @@ class Orchestrator:
         runs = self._add_run(state, "developer", finding["id"], number, run["status"], run["trace"])
 
         if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
-            return {"runs": runs, "stop_reason": f"developer: {run['result']['error']}", "outcome": "stop"}
+            return {"runs": runs, "stop_reason": f"{self.developer.name}: {run['result']['error']}", "outcome": "stop"}
         if run["status"] == "final":
             proposal = run["result"]
             if proposal["status"] == "proposed":
@@ -170,7 +175,7 @@ class Orchestrator:
             run = checked["run"]
             runs = self._add_run(state, "tester", finding["id"], number, run["status"], run["trace"], run["copy_id"])
         if "error" in checked:  # the model could not be reached, or a tool failed on every attempt
-            return {"runs": runs, "stop_reason": f"tester: {checked['error']}", "outcome": "stop"}
+            return {"runs": runs, "stop_reason": f"{self.tester.name}: {checked['error']}", "outcome": "stop"}
         if checked["status"] == "budget_exhausted" and self.out_of_time():
             return {"runs": runs, "stop_reason": DEADLINE_REASON, "outcome": "stop"}
 
@@ -202,9 +207,9 @@ class Orchestrator:
             status = "no_findings"
         else:
             status = "complete"
-        requests = {name: agent.model.request_count()
-                    for name, agent in (("pen_tester", self.pen_tester), ("developer", self.developer),
-                                        ("tester", self.tester))}
+        # Requests per agent name. The single agent plays all three roles, so it has one entry.
+        requests = {agent.name: agent.model.request_count()
+                    for agent in (self.pen_tester, self.developer, self.tester)}
         final_report = reports.build_report(state["file_path"], state.get("sha256"), state["cards"], not_done,
                                             state["stop_reason"], status, requests, state["run_id"])
         return {"final_report": final_report, "not_done": not_done}

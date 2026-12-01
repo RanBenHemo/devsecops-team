@@ -136,7 +136,7 @@ def test_permanent_error_fails_without_retry(project, monkeypatch, capsys, waits
     assert unchanged(project)
 
 
-@pytest.mark.parametrize("agent", ["pen_tester", "developer", "tester"])
+@pytest.mark.parametrize("agent", ["pen_tester", "developer", "tester", "solo"])
 def test_permission(project, monkeypatch, agent):
     spy = MOCK_spy(apply_report)
     monkeypatch.setattr(apply_fixes, "apply_report", spy)

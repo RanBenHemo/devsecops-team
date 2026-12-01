@@ -4,7 +4,7 @@
 
 שלושה סוכנים עובדים בתור: **pen_tester** מוצא חולשות, **developer** מציע תיקון קטן כ־diff,
 **tester** בודק את התיקון על עותק. אדם מחליט מה להחיל. אף סוכן לא כותב לקובץ המקורי.
-את ריצת הצוות מנהל `orchestrator.py`, גרף של LangGraph (סעיף 1א). רק אדם יכול לכתוב לקובץ, עם `main.py apply` (סעיף 1ב). לכל ריצה יש `run_id` ו־State משלה (סעיף 1ג).
+את ריצת הצוות מנהל `orchestrator.py`, גרף של LangGraph (סעיף 1א). רק אדם יכול לכתוב לקובץ, עם `main.py apply` (סעיף 1ב). לכל ריצה יש `run_id` ו־State משלה (סעיף 1ג). `review --team single` מריץ את אותו pipeline עם סוכן יחיד, כ־baseline וכגיבוי (סעיף 1ה).
 
 עיקרון מרכזי: **המודל בוחר, האפליקציה אוכפת.** המודל רק מחזיר פעולת JSON אחת בכל צעד
 (`tool`, `final` או `clarify`). האפליקציה בודקת כל פעולה לפני שהיא רצה, וכל ריצה נגמרת באחד
@@ -206,6 +206,50 @@ flowchart LR
 - `choose_answer` ב־`models/llm_adapter.py`: קריאה לכלי שנמצאת בסוף ה־`reasoning` קודמת ל־`content`.
 - `progress` ב־`models/llm_pen_tester.py`: הודעה אחרונה מהאפליקציה, "Application note", שאומרת אילו כלים כבר רצו ומה הפעולה הבאה. זו רק עצה: הסוכן עדיין בודק כל פעולה.
 
+## 1ה. סוכן יחיד: `main.py review --team single` (המלצת המרצה)
+
+המרצה המליץ לבנות, עד הבדיקה הראשונה, pipeline מלא עם סוכן יחיד על `login.py`: גם baseline להשוואה, וגם גרסת גיבוי.
+`--team single` מריץ סוכן אחד (`agents/solo.py`), עם מודל אחד ולולאת סוכן אחת (`base_agent.py`), שעושה את הסריקה, כל תיקון וכל בדיקה.
+ברירת המחדל (`--team team`) נשארת שלושת הסוכנים והגרף.
+
+```mermaid
+flowchart TD
+    FILE["samples/login.py"] --> SCAN
+    subgraph SOLO["🟣 solo – מודל אחד · עד 5 צעדים לכל ריצה"]
+        SCAN["scan<br/>analyze_code + run_bandit"]
+        FIX["fix<br/>read_snippet, make_diff"]
+        CHECK["verify<br/>rescan, run_behavior_tests"]
+    end
+    SCAN -->|"לכל ממצא real"| BEFORE["⚙️ טסט attack על עותק לא מתוקן<br/>(צפוי: נכשל)"]
+    BEFORE --> FIX
+    FIX -->|"proposed"| COPY["⚙️ עותק מתוקן"]
+    COPY --> CHECK
+    CHECK -->|"retry, עד 3 ניסיונות"| FIX
+    CHECK -->|"approve / human"| CARD["⚙️ כרטיס: ready / needs_you"]
+    FIX -->|"skipped"| CARD
+    CARD --> REPORT["⚙️ אותו דוח ואותם כרטיסים כמו הצוות<br/>main.py apply עובד עליו"]
+```
+
+- **אותו קוד, תפקיד לפי השלב.** `SoloAgent` יורש מ־`PenTester`, ‏`Developer` ו־`Tester`, ולכן כל אחת מהבדיקות של הצוות חלה עליו.
+  השלב נקבע מה־State (`phase` ב־`state.py`): יש `copy_id` ← `verify`, יש `finding` ← `fix`, אחרת `scan`. לפיו הסוכן בוחר את הבדיקה של `final`.
+- **בלי גרף.** `solo_flow.py` הוא לולאת Python פשוטה, שקוראת לאותן מתודות של הצמתים ב־`orchestrator.py` (`scan`, ‏`next_finding`, ‏`develop`, ‏`verify`, ‏`report`).
+  כך אותה מגבלת ניסיונות, אותם כרטיסים ואותו דוח, בלי להעתיק קוד.
+- **allowlist:** ל־`solo` מותרים ששת הכלים של הסוכנים, ולא apply.
+- **מודל:** בינתיים רק מדומה (`ScriptedSoloModel` ב־`models/scripted.py`), שמעביר כל צעד למודל המדומה של השלב.
+  `--team single --model llm` מסורב עם קוד יציאה 2, לפני כל בקשה.
+- **ההשוואה** (`experiments/team_vs_single.py` ← `docs/team_vs_single.json`): שתי ההגדרות על `login.py` עם המודל המדומה,
+  שלוש ריצות לכל אחת, בתורות. נספרים הממצאים, סטטוס הכרטיסים, ריצות הסוכנים, הצעדים, הקריאות לכלים והזמן.
+  המודל המדומה מחליט אותו דבר בשתי ההגדרות, ולכן זו השוואה של המבנה והעלות, לא של שיקול דעת.
+
+**התוצאות** (מודל מדומה, 1.12.2026, שלוש ריצות לכל הגדרה, בתורות):
+
+| הגדרה | ממצאים | כרטיסים | סוכנים | ריצות סוכן | צעדים | קריאות לכלים | זמן (חציון) |
+|---|---|---|---|---|---|---|---|
+| צוות (`--team team`) | F1 שורה 5 CWE-798, ‏F2 שורה 10 CWE-89, ‏F3 שורה 18 CWE-78 | F1 `ready`, ‏F2 ו־F3 `needs_you` | 3 | 5 | 11 | 6 | 4.18 שניות |
+| סוכן יחיד (`--team single`) | אותם שלושה | אותם סטטוסים | 1 | 5 | 11 | 6 | 4.13 שניות |
+
+עם המודל המדומה שתי ההגדרות עושות בדיוק אותה עבודה, וההבדל בזמן הוא רעש. ההבדל האמיתי בין צוות לסוכן יחיד (ספק לכל תפקיד, prompt ממוקד, מספר בקשות) יופיע רק עם מודל אמיתי.
+
 ## 2. תיקיות וייבואים
 
 כל חץ אומר "מייבא את". רק ייבואים בתוך הפרויקט, בלי הספרייה הסטנדרטית.
@@ -218,6 +262,7 @@ flowchart LR
         state["state.py"]
         deadline["deadline.py"]
         orchestrator["orchestrator.py<br/>(רק כאן LangGraph)"]
+        solo_flow["solo_flow.py"]
         reports["reports.py"]
         trace_file["trace_file.py"]
     end
@@ -227,6 +272,7 @@ flowchart LR
         pen_tester["pen_tester.py"]
         developer["developer.py"]
         tester["tester.py"]
+        solo["solo.py"]
     end
 
     subgraph MODELS["models/"]
@@ -257,6 +303,9 @@ flowchart LR
     main --> llm_pen & llm_dev & llm_tst & scripted & workspace
     main --> orchestrator & reports & apply_fixes & contracts
     main --> registry & mocks & trace_file & state
+    main --> solo & solo_flow
+    solo_flow --> orchestrator
+    solo --> base_agent & pen_tester & developer & tester & state & config
 
     orchestrator --> reports & registry & workspace & findings
     reports --> config & findings
@@ -270,7 +319,7 @@ flowchart LR
     llm_pen & llm_dev & llm_tst --> llm_adapter & llm_common & config
     llm_pen --> workspace
     llm_common --> mbase & config
-    scripted --> mbase & verify & findings
+    scripted --> mbase & verify & findings & state
     llm_adapter --> config
 
     registry --> config & contracts & errors & analyze & bandit & patch & verify
@@ -298,18 +347,20 @@ flowchart LR
 
 | קובץ | מה הוא עושה | בעלים |
 |---|---|---|
-| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` יש גם `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
-| `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
-| `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). | ⚙️ |
+| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
+| `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
+| `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. | ⚙️ |
+| `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). | ⚙️ |
 | `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). | ⚙️ |
 | `config.py` | כל ההגדרות: ספקים, מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
-| `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה), ‏`new_run_id()`, וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
+| `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
 | `agents/base_agent.py` | לולאת הסוכן: שואל את המודל, מריץ כלים רק דרך ה־registry, ומסיים בסטטוס אחד. זוכר את הקריאות שהצליחו (`done_calls`), ועוצר ב־`loop_detected` כשאותה קריאה חוזרת. בסוף כל ריצה קורא ל־`on_end` עם הסטטוס. | ⚙️ |
 | `agents/pen_tester.py` | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. | 🔴 |
 | `agents/developer.py` | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. | 🔵 |
 | `agents/tester.py` | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. | 🟢 |
+| `agents/solo.py` | הסוכן היחיד: יורש משלושת הסוכנים, ובכל ריצה מפעיל את הבדיקות של השלב (`scan`, ‏`fix`, ‏`verify`). | ⚙️ |
 | `models/__init__.py` | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
 | `models/base.py` | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
 | `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. | ⚙️ |
@@ -317,7 +368,7 @@ flowchart LR
 | `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). | 🔴 |
 | `models/llm_developer.py` | ה־prompt של developer והמודל שמדבר עם Gemini. | 🔵 |
 | `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. | 🟢 |
-| `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן. | ⚙️ |
+| `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. | ⚙️ |
 | `tools/__init__.py` | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
 | `tools/registry.py` | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
 | `tools/errors.py` | טבלת קודי השגיאה (`retryable` והודעה קצרה), המחלקה `ToolError` כמו בשיעור 4, ו־`failure`, שבונה את תוצאת השגיאה המובנית. | ⚙️ |
@@ -353,6 +404,7 @@ flowchart LR
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
 | `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
+| `tests/test_solo.py` | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
@@ -393,6 +445,9 @@ flowchart LR
 | `docs/traces/normal_run_llm.json` | trace של `review samples/login.py --model llm`. **ריצה של מודל אמיתי**: הכותרת אומרת את זה (`note`) ושומרת את `context_mode`. ריצה אחרת יכולה לקחת צעדים אחרים, ולכן אין טסט שמשווה אליו. | ⚙️ |
 | `docs/context_comparison.json` | תוצאות ההשוואה full מול reduced עם המודל האמיתי (סעיף 1ד), עם תווית `REAL-MODEL RUN`. | ⚙️ |
 | `docs/context_comparison_scripted.json` | אותה השוואה עם המודל המדומה: רק גדלים ושורות, `correct` הוא null. קובץ נפרד, כדי שאף פעם לא יתבלבל עם התוצאות האמיתיות. | ⚙️ |
+| `docs/traces/single_agent_run.json` | trace שמור של `review samples/login.py --team single --model scripted`. כל הצעדים של הסוכן `solo`, וטסט המבנה זהה לשני ה־traces האחרים. | ⚙️ |
+| `docs/team_vs_single.json` | ההשוואה בין הצוות לסוכן היחיד על login.py, עם המודל המדומה בלבד (סעיף 1ה), עם תווית `SCRIPTED`. | ⚙️ |
+| `experiments/team_vs_single.py` | מריץ את `review samples/login.py --model scripted` עם ובלי `--team single`, בתורות (`--runs N`, ברירת מחדל 3), וכותב את `docs/team_vs_single.json`. | ⚙️ |
 | `experiments/context_compare.py` | הניסוי של שלב M5: `--model scripted|llm`, ‏`--runs N`, ‏`--out PATH`. שואל את pen_tester על `context_far.py` בשני המצבים ורושם מה נשלח ומה ענה. | ⚙️ |
 | `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
 
@@ -445,6 +500,17 @@ flowchart LR
 ואחריה שורה לכל צומת בגרף (`graph`), לכל צעד של סוכן (`step`), לכל סוף של ריצת סוכן (`end`, עם הסטטוס) ולדוח (`report`).
 בצעד של כלי נשמרים הכלי, הארגומנטים, כל הניסיונות, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה. בקריאה שנדחתה הארגומנטים לא נשמרים.
 
+### סוכן יחיד
+
+הפקודה: `main.py review samples/login.py --team single --model scripted`
+
+1. **התחלה.** כמו בריצת הצוות: שעון של 600 שניות, `run_id` חדש ותיקיית ריצה ב־`.work/<run_id>/`.
+2. **`scan`.** ‏solo מריץ את `analyze_code` ואת `run_bandit`, ונותן verdict לכל ממצא, עם הבדיקות של pen_tester.
+3. **לכל ממצא `real`:** טסט ה־attack על עותק לא מתוקן, ואז ריצה חדשה של solo עם הבדיקות של developer.
+   אם הוא מציע תיקון, האפליקציה מחילה אותו על עותק, ו־solo בודק אותו בריצה נוספת, עם הבדיקות של tester. עד 3 ניסיונות.
+4. **`report`.** אותם כרטיסים ואותו דוח. ב־`model_requests` יש רק `solo`.
+5. **התוצאה על login.py:** F1 (שורה 5, CWE-798) `ready`, ‏F2 (שורה 10, CWE-89) ו־F3 (שורה 18, CWE-78) `needs_you`, כי המודל המדומה מתקן רק את F1. בדיוק כמו בצוות.
+
 ## 5. מה האפליקציה אוכפת
 
 הכללים האלה נמצאים בקוד, לא ב־prompt, ולכן הם חלים גם כשהמודל לא מציית.
@@ -473,7 +539,9 @@ flowchart LR
   - בקלט שגוי ובהרשאה, spy מוכיח שפונקציית הכלי לא נקראה בכלל.
   - הכשלים מוזרקים עם `tools/mocks.py`. הוא מחליף את הכלי ב־`registry.FUNCTIONS` רק לטסט אחד, והסוכן עדיין קורא לכלי בשם האמיתי שלו, דרך אותן בדיקות.
   - `pytest -q` משורש הפרויקט מריץ הכל: בלי רשת, בלי מפתח ובלי עלות.
-- **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה. אחר כך הסטטוס הוא `budget_exhausted`.
+- **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה, ו־solo עד 5 לכל ריצה (`SOLO_MAX_STEPS`). אחר כך הסטטוס הוא `budget_exhausted`.
+- **הסוכן היחיד (`--team single`):** אותן בדיקות בדיוק, לפי השלב: שני הסורקים לפני verdict, בלי ממצאים שנוספו או הושמטו, ה־diff נבנה על ידי האפליקציה, approve רק מתוצאות הכלים, ואף כתיבה לקובץ המקורי.
+  ה־allowlist שלו הוא ששת הכלים של הסוכנים, בלי apply. טסטים ב־`tests/test_solo.py`.
 - **זיהוי חזרה (`done_calls`, כמו בשיעור 4):** הסוכן זוכר את החתימה של כל קריאה שהצליחה: שם הכלי והארגומנטים, ממוינים לפי שם השדה.
   - אותה קריאה שוב עוצרת את הריצה עם `loop_detected`, וה־`decision` הוא `rejected: loop_detected`. הכלי לא רץ שוב.
   - קריאה שנכשלה לא נזכרת, ולכן המודל יכול לבקש אותה שוב.
@@ -557,6 +625,9 @@ flowchart LR
 - **האיחוד מבוסס על שורה ו־CWE מדויקים.** אותה חולשה בשורה אחרת, או עם CWE אחר אצל כל כלי, נשארת שני ממצאים.
   גם המיפוי של Bandit ל־CWE גס: למשל `eval` מקבל CWE-78.
 - **Bandit מאט את הבדיקה.** כל הרצה לוקחת כשנייה, ו־`rescan` מריץ אותו פעמיים (על המקור ועל העותק).
+- **לסוכן היחיד יש רק מודל מדומה.** `--team single --model llm` מסורב. לכן ההשוואה בין הצוות לסוכן היחיד היא של מבנה ועלות בלבד, לא של שיקול הדעת של מודל.
+- **"הקשר אחד" של הסוכן היחיד הוא סוכן אחד ומודל אחד, לא היסטוריה אחת שגדלה.** כמו בצוות, כל ריצה (סריקה, כל תיקון, כל בדיקה) מתחילה בלי צעדים קודמים, והאפליקציה מעבירה לה את הממצא, הניסיונות וה־feedback.
+- **`solo_flow.py` מייבא את `orchestrator.py`,** ולכן LangGraph עדיין נטען בריצה של סוכן יחיד, אבל גרף לא נבנה ולא רץ. ב־trace, שורות הצעדים של הלולאה עדיין מסומנות `graph`.
 - **`closed` מבוסס על מיקום.** "ליד" פירושו עד 3 שורות מהשינוי או מהמקום החדש של הממצא.
 - **מגבלת הזמן לא עוצרת טסט שכבר רץ.** `run_behavior_tests` שכבר התחיל יכול להימשך עוד עד כ־60 שניות אחרי ה־deadline (2 × 30).
 - **ניקוי תיקיות שנשארו קורה רק בהרצה הבאה,** ורק לתיקיות בנות יותר משעה (גם תיקיות `<run_id>` של ריצה שנעצרה באמצע).

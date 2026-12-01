@@ -13,6 +13,17 @@ def new_run_id():
     return uuid.uuid4().hex[:8]
 
 
+def phase(agent_state):
+    """Which part of the work an agent run does, from the state the application gave it:
+    verify (a patched copy to check), fix (a finding to fix) or scan (a file to scan).
+    The single agent (agents/solo.py) and its scripted model use it to pick the rules."""
+    if agent_state.get("copy_id"):
+        return "verify"
+    if agent_state.get("finding"):
+        return "fix"
+    return "scan"
+
+
 class ReviewState(TypedDict, total=False):
     """The state of ONE review run (one conversation), shared by the nodes of the graph.
 

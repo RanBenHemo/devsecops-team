@@ -15,6 +15,9 @@ DEVELOPER_MAX_STEPS = 5
 # The tester gets a fresh budget for each proposal it checks.
 TESTER_MAX_STEPS = 4
 
+# The single agent (agents/solo.py) gets this budget for each run: the scan, each fix, each check.
+SOLO_MAX_STEPS = 5
+
 # Seconds for one Bandit scan of one file.
 BANDIT_TIMEOUT = 30
 

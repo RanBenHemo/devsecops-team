@@ -15,12 +15,12 @@ error is never retried. `timeout_s` is the limit of each subprocess the tool sta
 
 | Tool | Kind | Allowed agents | timeout_s | max_attempts | Limits |
 |---|---|---|---|---|---|
-| `analyze_code` | read | pen_tester | none | 3 | a .py file inside the project, at most 200000 bytes; in-process |
-| `run_bandit` | read | pen_tester | 30 | 3 | a .py file inside the project, at most 200000 bytes; one subprocess |
-| `read_snippet` | read | developer | none | 3 | start_line inside the file, end_line >= start_line; at most 60 lines returned |
-| `make_diff` | compute | developer | none | 3 | lines inside the file; at most 15 changed lines and 30 new lines; in memory |
-| `rescan` | compute | tester | 30 | 3 | a copy made by the application in .work/; two Bandit subprocesses |
-| `run_behavior_tests` | runs_code | tester | 30 | 3 | a copy made by the application in .work/; two pytest subprocesses, no keys in env |
+| `analyze_code` | read | pen_tester, solo | none | 3 | a .py file inside the project, at most 200000 bytes; in-process |
+| `run_bandit` | read | pen_tester, solo | 30 | 3 | a .py file inside the project, at most 200000 bytes; one subprocess |
+| `read_snippet` | read | developer, solo | none | 3 | start_line inside the file, end_line >= start_line; at most 60 lines returned |
+| `make_diff` | compute | developer, solo | none | 3 | lines inside the file; at most 15 changed lines and 30 new lines; in memory |
+| `rescan` | compute | tester, solo | 30 | 3 | a copy made by the application in .work/; two Bandit subprocesses |
+| `run_behavior_tests` | runs_code | tester, solo | 30 | 3 | a copy made by the application in .work/; two pytest subprocesses, no keys in env |
 | `apply` | write | human only (`main.py apply`) | 30 | 3 | human only, never in an agent allowlist; card ids must exist in the report and be ready |
 
 ## `analyze_code`

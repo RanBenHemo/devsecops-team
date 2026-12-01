@@ -90,7 +90,7 @@ class Developer(BaseAgent):
                 return f"the same change as attempt {number}, which already failed"
 
         # Never trust a diff from the model: make it again with the real tool.
-        result = execute("developer", {"kind": "tool", "name": "make_diff", "args": {
+        result = execute(self.name, {"kind": "tool", "name": "make_diff", "args": {
             "file_path": state["file_path"], "start_line": start, "end_line": end, "replacement": replacement,
         }}, self.project_root)
         if not result.get("ok"):

@@ -195,6 +195,29 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 
 אם הכל עובר, הוא כותב את הקובץ, מדפיס את ה־diff ויוצא עם 0. הוא אף פעם לא עושה commit.
 
+### סוכן יחיד (`--team single`)
+
+אותו pipeline עם סוכן אחד, מודל אחד ולולאה אחת, בלי גרף: baseline להשוואה וגרסת גיבוי (המלצת המרצה).
+אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות. בינתיים יש לו רק מודל מדומה:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted
+
+# Linux
+.venv/bin/python main.py review samples/login.py --team single --model scripted
+```
+
+ההשוואה בין הצוות לסוכן היחיד על login.py (מודל מדומה, 3 ריצות לכל אחד) נכתבת ל־`docs/team_vs_single.json`:
+
+```
+# Windows
+.venv\Scripts\python.exe experiments/team_vs_single.py
+
+# Linux
+.venv/bin/python experiments/team_vs_single.py
+```
+
 ### מגבלות זמן
 
 - `HTTP_TIMEOUT` (30 שניות) הוא גבול קשיח לבקשה שלמה למודל, גם אם השרת שולח בייטים לאט.
@@ -220,22 +243,24 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 `--simulate-transient <tool>:<n>` הוא **MOCK לדמו בלבד**: הכלי נכשל בשגיאה זמנית (`timeout`) ב־`n` הניסיונות
 הראשונים שלו, ואז הכלי האמיתי רץ (`tools/mocks.py`). הסוכנים לא יודעים על זה, והקריאה עוברת את כל הבדיקות הרגילות.
 
-שתי הפקודות שיצרו את הקבצים ב־`docs/traces/`:
+שלוש הפקודות שיצרו את הקבצים המדומים ב־`docs/traces/`:
 
 ```
 # Windows
 .venv\Scripts\python.exe main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
 .venv\Scripts\python.exe main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
 
 # Linux
 .venv/bin/python main.py review samples/login.py --model scripted --trace-out docs/traces/normal_run.json
 .venv/bin/python main.py review samples/login.py --model scripted --simulate-transient run_bandit:1 --trace-out docs/traces/transient_failure_run.json
+.venv/bin/python main.py review samples/login.py --team single --model scripted --trace-out docs/traces/single_agent_run.json
 ```
 
 ב־`transient_failure_run.json` רואים שב־`run_bandit` ניסיון 1 נכשל ב־`timeout`, ניסיון 2 הצליח, והריצה ממשיכה עד הסוף.
 הניסיון שנכשל עלה צעד, ולכן הצעד הבא של ה־pen_tester הוא 4 ולא 3. קוד היציאה הוא 1, כי יש ממצאים אמיתיים.
 
-הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שתי הפקודות מחדש
+הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שלוש הפקודות מחדש
 ומשווה את המבנה (סטטוסים, כלים וניסיונות) לקבצים השמורים, כך שהם לא יכולים להתרחק מהקוד.
 
 קובץ שלישי, `docs/traces/normal_run_llm.json`, הוא **ריצה של מודל אמיתי** (צריך מפתחות ב־`.env`). הכותרת שלו אומרת את זה,

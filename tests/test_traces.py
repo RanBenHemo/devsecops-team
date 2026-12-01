@@ -193,6 +193,7 @@ def test_a_rejected_call_shows_no_arguments(tmp_path):
 @pytest.mark.parametrize("name, flags", [
     ("normal_run.json", []),
     ("transient_failure_run.json", ["--simulate-transient", "run_bandit:1"]),
+    ("single_agent_run.json", ["--team", "single"]),
 ])
 def test_the_saved_trace_matches_a_new_run(capsys, tmp_path, name, flags):
     _, new = write_trace(tmp_path, *flags)

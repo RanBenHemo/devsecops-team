@@ -165,7 +165,7 @@ class Contract:
     name: str
     description: str          # what it does, when to use it, what it never does
     kind: str                 # one of KINDS
-    allowed_agents: tuple     # empty: no agent may call it
+    allowed_agents: tuple     # empty: no agent may call it; "solo" is the single agent (agents/solo.py)
     timeout_s: int | None     # limit of each subprocess the tool starts; None: no subprocess
     max_attempts: int         # temporary errors are tried again, up to this many attempts in all
     limits: str
@@ -192,7 +192,7 @@ CONTRACTS = {contract.name: contract for contract in [
         description=("Find SQL injection (CWE-89), hardcoded secrets (CWE-798) and shell injection (CWE-78) "
                      "in one Python file with our own ast rules. Use it first, on the file under review. "
                      "It only reads the file; it never runs or changes it."),
-        kind="read", allowed_agents=("pen_tester",), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
+        kind="read", allowed_agents=("pen_tester", "solo"), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
         limits=f"a .py file inside the project, at most {config.MAX_FILE_BYTES} bytes; in-process",
         input_model=FileInput, output_model=AnalyzeCodeOutput,
     ),
@@ -201,7 +201,7 @@ CONTRACTS = {contract.name: contract for contract in [
         description=("Scan one Python file with Bandit and keep results of MEDIUM or HIGH severity and "
                      "confidence. Use it together with analyze_code, as a second opinion. Bandit runs in a "
                      "subprocess with no keys in its environment; it never runs or changes the file."),
-        kind="read", allowed_agents=("pen_tester",), timeout_s=config.BANDIT_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
+        kind="read", allowed_agents=("pen_tester", "solo"), timeout_s=config.BANDIT_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
         limits=f"a .py file inside the project, at most {config.MAX_FILE_BYTES} bytes; one subprocess",
         input_model=FileInput, output_model=RunBanditOutput,
     ),
@@ -210,7 +210,7 @@ CONTRACTS = {contract.name: contract for contract in [
         description=("Show numbered source lines start_line..end_line of a Python file. Use it to read the "
                      f"code around a finding before proposing a fix. It returns at most {MAX_SNIPPET_LINES} "
                      "lines and stops at the end of the file. It never writes any file."),
-        kind="read", allowed_agents=("developer",), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
+        kind="read", allowed_agents=("developer", "solo"), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
         limits=f"start_line inside the file, end_line >= start_line; at most {MAX_SNIPPET_LINES} lines returned",
         input_model=ReadSnippetInput, output_model=ReadSnippetOutput,
     ),
@@ -219,7 +219,7 @@ CONTRACTS = {contract.name: contract for contract in [
         description=("Replace lines start_line..end_line with replacement in an in-memory copy and return a "
                      "unified diff. Use it to try a fix; the patched file must still parse. It never writes "
                      "any file."),
-        kind="compute", allowed_agents=("developer",), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
+        kind="compute", allowed_agents=("developer", "solo"), timeout_s=None, max_attempts=config.MAX_ATTEMPTS,
         limits=(f"lines inside the file; at most {MAX_ORIGINAL_LINES} changed lines and "
                 f"{MAX_REPLACEMENT_LINES} new lines; in memory"),
         input_model=MakeDiffInput, output_model=MakeDiffOutput,
@@ -229,7 +229,7 @@ CONTRACTS = {contract.name: contract for contract in [
         description=("Run analyze_code and Bandit on a patched copy and compare with the original file: is "
                      "the finding closed, and did the fix add new findings? Use it to check a proposal. It "
                      "only reads the copy and the original; it never changes either."),
-        kind="compute", allowed_agents=("tester",), timeout_s=config.BANDIT_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
+        kind="compute", allowed_agents=("tester", "solo"), timeout_s=config.BANDIT_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
         limits="a copy made by the application in .work/; two Bandit subprocesses",
         input_model=CopyInput, output_model=RescanOutput,
     ),
@@ -239,7 +239,7 @@ CONTRACTS = {contract.name: contract for contract in [
                      "check that the fix keeps the behavior and blocks the attack. The code runs in a "
                      "subprocess in the copy's folder, with no keys in its environment; the original file "
                      "is never run or changed."),
-        kind="runs_code", allowed_agents=("tester",), timeout_s=config.BEHAVIOR_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
+        kind="runs_code", allowed_agents=("tester", "solo"), timeout_s=config.BEHAVIOR_TIMEOUT, max_attempts=config.MAX_ATTEMPTS,
         limits="a copy made by the application in .work/; two pytest subprocesses, no keys in env",
         input_model=CopyInput, output_model=RunBehaviorTestsOutput,
     ),

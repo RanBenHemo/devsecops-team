@@ -53,12 +53,12 @@ def test_every_approved_tool_has_a_full_contract():
 
 def test_the_kinds_and_agents_match_the_approved_table():
     table = {
-        "analyze_code": ("read", ("pen_tester",)),
-        "run_bandit": ("read", ("pen_tester",)),
-        "read_snippet": ("read", ("developer",)),
-        "make_diff": ("compute", ("developer",)),
-        "rescan": ("compute", ("tester",)),
-        "run_behavior_tests": ("runs_code", ("tester",)),
+        "analyze_code": ("read", ("pen_tester", "solo")),
+        "run_bandit": ("read", ("pen_tester", "solo")),
+        "read_snippet": ("read", ("developer", "solo")),
+        "make_diff": ("compute", ("developer", "solo")),
+        "rescan": ("compute", ("tester", "solo")),
+        "run_behavior_tests": ("runs_code", ("tester", "solo")),
         "apply": ("write", ()),
     }
     assert {name: (c.kind, c.allowed_agents) for name, c in CONTRACTS.items()} == table
@@ -75,11 +75,13 @@ def test_the_allowlist_comes_from_the_contracts_and_has_no_apply():
         "pen_tester": {"analyze_code", "run_bandit"},
         "developer": {"read_snippet", "make_diff"},
         "tester": {"rescan", "run_behavior_tests"},
+        # The single agent (agents/solo.py) does the work of all three, so it has their six tools.
+        "solo": {"analyze_code", "run_bandit", "read_snippet", "make_diff", "rescan", "run_behavior_tests"},
     }
     assert "apply" not in registry.FUNCTIONS
 
 
-@pytest.mark.parametrize("agent", ["pen_tester", "developer", "tester"])
+@pytest.mark.parametrize("agent", ["pen_tester", "developer", "tester", "solo"])
 def test_no_agent_may_call_apply(agent):
     args = {"report_path": "reports/x.json", "ids": ["F1"]}
 

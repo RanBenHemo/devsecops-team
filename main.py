@@ -1,10 +1,12 @@
 """Run the agents on one file.
 
 Usage:
-    main.py review <file> [--model scripted|llm] [--keep-work] [--trace] [--context full|reduced]
-                   [--trace-out <path>] [--simulate-transient <tool>:<n>]
+    main.py review <file> [--model scripted|llm] [--team team|single] [--keep-work] [--trace]
+                   [--context full|reduced] [--trace-out <path>] [--simulate-transient <tool>:<n>]
         The team run (orchestrator.py): pen_tester -> developer -> tester, with up
         to 3 attempts per finding. Writes decision cards to reports/.
+        --team single runs the same steps with ONE agent (agents/solo.py, solo_flow.py),
+        the baseline for the comparison. It has only a scripted model for now.
         --trace-out writes the run's trace as JSON (trace_file.py).
         --simulate-transient is a MOCK for the demo: the tool fails with a
         temporary error on its first n attempts (tools/mocks.py).
@@ -29,14 +31,16 @@ from contextlib import contextmanager
 import config
 from agents.developer import Developer
 from agents.pen_tester import PenTester
+from agents.solo import SoloAgent
 from agents.tester import Tester
 from deadline import Deadline
 from orchestrator import Orchestrator
 from models.llm_developer import LLMDeveloperModel
 from models.llm_pen_tester import LLMPenTesterModel
 from models.llm_tester import LLMTesterModel
-from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedTesterModel
+from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedSoloModel, ScriptedTesterModel
 from reports import write_report
+from solo_flow import SoloFlow
 from state import new_run_id
 from tools import registry
 from tools.apply_fixes import apply_report
@@ -78,6 +82,8 @@ def review_command(argv):
     parser = argparse.ArgumentParser(prog="main.py review", description="Run the whole team on one file.")
     parser.add_argument("file_path", help="path to a .py file inside the project")
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
+    parser.add_argument("--team", choices=("team", "single"), default="team",
+                        help="team = three agents (default); single = one agent does all the work (scripted only)")
     parser.add_argument("--keep-work", action="store_true", help="keep the run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
     add_context_flag(parser)
@@ -86,6 +92,9 @@ def review_command(argv):
                         help="MOCK, for the demo only: TOOL fails with a temporary error (timeout) "
                              "on its first N attempts, then the real tool runs")
     args = parser.parse_args(argv)
+    if args.team == "single" and args.model != "scripted":
+        print("error: --team single has only a scripted model for now; use --model scripted", file=sys.stderr)
+        return 2
     models = MODELS[args.model]
     deadline = Deadline(config.REVIEW_DEADLINE_SECONDS)
     remove_stale_copies()
@@ -93,7 +102,7 @@ def review_command(argv):
     recorder = None
     if args.trace_out:
         spec = args.simulate_transient and f"{args.simulate_transient[0]}:{args.simulate_transient[1]}"
-        recorder = TraceRecorder(run_id, args.model, spec, args.context)
+        recorder = TraceRecorder(run_id, args.model, spec, args.context, args.team)
 
     def on_step(name, finding_id, entry):
         if args.trace:
@@ -113,8 +122,12 @@ def review_command(argv):
         agent.on_end = recorder.end if recorder else None
         return agent
 
-    orchestrator = Orchestrator(prepare(PenTester(pen_tester_model(args))), prepare(Developer(models["developer"]())),
-                                prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
+    if args.team == "single":
+        orchestrator = SoloFlow(prepare(SoloAgent(ScriptedSoloModel())), deadline, args.keep_work, on_event=on_event)
+    else:
+        orchestrator = Orchestrator(prepare(PenTester(pen_tester_model(args))),
+                                    prepare(Developer(models["developer"]())),
+                                    prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
     with simulated_transient(args.simulate_transient):
         state = orchestrator.review(args.file_path, run_id)
     report = state["final_report"]
