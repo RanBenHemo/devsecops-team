@@ -49,6 +49,16 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 בכל מקום למטה יש פקודה ל־Windows ופקודה ל־macOS/Linux (הפקודות זהות בשתי המערכות). ב־Colab אין צורך בסביבה וירטואלית: כותבים `!python` במקום `.venv/bin/python`.
 על macOS לא הרצנו בעצמנו, אבל הקוד לא משתמש בשום דבר שקיים רק ב־Windows.
 
+הגרסאות המדויקות (החבילות מתוך `requirements.txt`):
+
+| רכיב | גרסה |
+|---|---|
+| Python | 3.12 / 3.13 |
+| pytest | 9.1.1 |
+| langgraph | 1.2.18 |
+| bandit | 1.9.4 |
+| pydantic | 2.14.1 |
+
 יצירת סביבה וירטואלית והתקנת התלויות:
 
 ```
