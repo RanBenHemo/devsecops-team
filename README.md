@@ -11,17 +11,21 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 פרויקט בקורס סוכני AI. רן בן חמו, חן קדוש.
 
-מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
+מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/TOOLS.md` (חוזי הכלים), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
 
 ## מבנה הקבצים מול דף הדרישות
 
 דף הדרישות מציע מבנה `src/`. אצלנו כל סוכן, כלי ומתאם מודל נמצא בקובץ משלו (כך כתוב ב־`AGENTS.md`), ולכן המבנה מפוצל יותר:
 
+<div dir="rtl">
+
 | בדף הדרישות | אצלנו | מה יש שם |
 |---|---|---|
-| `src/tools.py` | `tools/`, ובעיקר `tools/contracts.py` | החוזים של כל הכלים (pydantic, ‏`extra="forbid"`) וה־allowlist לכל סוכן. ה־registry (‏`tools/registry.py`) בודק כל קריאה ומריץ אותה עם timeout וניסיונות חוזרים. הכלים עצמם בקבצים נפרדים |
+| `src/tools.py` | ‏`tools/`, ובעיקר `tools/contracts.py` | החוזים של כל הכלים (pydantic, ‏`extra="forbid"`) וה־allowlist לכל סוכן. ה־registry (‏`tools/registry.py`) בודק כל קריאה ומריץ אותה עם timeout וניסיונות חוזרים. הכלים עצמם בקבצים נפרדים |
 | `src/state.py` | `state.py` | ‏`ReviewState`: ה־State של ריצת `review` אחת |
-| `src/agent.py` | `agents/base_agent.py` ו־`orchestrator.py` | ‏`base_agent.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) וכל הסטטוסים. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
+| `src/agent.py` | ‏`agents/base_agent.py` ו־`orchestrator.py` | ‏`base_agent.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) וכל הסטטוסים. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
+
+</div>
 
 עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`experiments/` (ההשוואות) ו־`colab/` (המחברת).
 
@@ -51,6 +55,8 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 הגרסאות המדויקות (החבילות מתוך `requirements.txt`):
 
+<div dir="rtl">
+
 | רכיב | גרסה |
 |---|---|
 | Python | 3.12 / 3.13 |
@@ -58,6 +64,8 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 | langgraph | 1.2.18 |
 | bandit | 1.9.4 |
 | pydantic | 2.14.1 |
+
+</div>
 
 יצירת סביבה וירטואלית והתקנת התלויות:
 
@@ -159,10 +167,10 @@ GEMINI_API_KEY=המפתח-שלכם
 עם `--verify` (שכולל גם את `--fix`), אחרי ה־developer רץ סוכן ה־tester על כל תיקון מוצע.
 האפליקציה (לא המודל) מחילה את התיקון על עותק בתיקייה `.work/run-<id>/`, והקובץ המקורי לא נכתב לעולם.
 ה־tester מריץ שתי בדיקות על העותק:
-- `rescan` – סורק שוב עם שני הכלים: האם החולשה נסגרה, והאם התיקון הוסיף חולשה חדשה.
-- `run_behavior_tests` – מריץ שני סוגי טסטים מ־`samples/behavior/`:
-  - `test_<name>_works.py` – ההתנהגות הרגילה. עובר על המקור ועל תיקון טוב.
-  - `test_<name>_attack.py` – ההתקפה עצמה. נכשל על המקור (מוכיח שיש חולשה) ועובר על תיקון טוב.
+- ‏`rescan` – סורק שוב עם שני הכלים: האם החולשה נסגרה, והאם התיקון הוסיף חולשה חדשה.
+- ‏`run_behavior_tests` – מריץ שני סוגי טסטים מ־`samples/behavior/`:
+  - ‏`test_<name>_works.py` – ההתנהגות הרגילה. עובר על המקור ועל תיקון טוב.
+  - ‏`test_<name>_attack.py` – ההתקפה עצמה. נכשל על המקור (מוכיח שיש חולשה) ועובר על תיקון טוב.
     כל טסט התקפה נושא בשמו את שם החוק, ורץ רק טסט ההתקפה של החוק שמתקנים.
 
 הטסטים רצים בתהליך נפרד, עם timeout של 30 שניות ועם סביבה מצומצמת: רק `PATH`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`,
@@ -196,7 +204,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
 
-`review` מריץ את שלושת הסוכנים כגרף של LangGraph (`orchestrator.py`). לכל ממצא `real` יש עד 3 ניסיונות:
+‏`review` מריץ את שלושת הסוכנים כגרף של LangGraph (`orchestrator.py`). לכל ממצא `real` יש עד 3 ניסיונות:
 אם ה־tester מחזיר `retry`, ה־developer מקבל את ה־feedback ומנסה שוב.
 
 ```
@@ -225,7 +233,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv/bin/python main.py apply reports/login-20261027-120000.json --ids F1,F2
 ```
 
-apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
+‏apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 - כרטיס שאינו `ready`.
 - קובץ שהשתנה מאז ה־review.
 - שינויים חופפים.
@@ -258,9 +266,9 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 
 ### מגבלות זמן
 
-- `HTTP_TIMEOUT` (30 שניות) הוא גבול קשיח לבקשה שלמה למודל, גם אם השרת שולח בייטים לאט.
-- `RUN_DEADLINE_SECONDS` (300 שניות, ו־`REVIEW_DEADLINE_SECONDS` = 600 ל־`review`) הוא גבול לכל הרצה של `main.py`.
-- `MAX_REQUESTS_PER_RUN`: לכל היותר 20 בקשות ל־OpenRouter בהרצה אחת. כשהוא עובר, אף סוכן לא מתחיל צעד חדש,
+- ‏`HTTP_TIMEOUT` (30 שניות) הוא גבול קשיח לבקשה שלמה למודל, גם אם השרת שולח בייטים לאט.
+- ‏`RUN_DEADLINE_SECONDS` (300 שניות, ו־`REVIEW_DEADLINE_SECONDS` = 600 ל־`review`) הוא גבול לכל הרצה של `main.py`.
+- ‏`MAX_REQUESTS_PER_RUN`: לכל היותר 20 בקשות ל־OpenRouter בהרצה אחת. כשהוא עובר, אף סוכן לא מתחיל צעד חדש,
   הפלט כולל `run_deadline` עם רשימת מה שלא נעשה, וקוד היציאה הוא 2.
 - עם `--trace` כל צעד מודפס ל־stderr ברגע שהוא קורה (שורות שמתחילות ב־`[trace] `), והמסלול המלא מודפס בסוף.
 - בהתחלה האפליקציה מוחקת תיקיות `run-*` ב־`.work/` שנשארו מהרצה שנעצרה ושגילן מעל שעה.
@@ -274,11 +282,11 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 
 ## שחזור ה־traces (Reproduce the traces)
 
-`--trace-out <path>` כותב את ה־trace של ריצת `review` לקובץ JSON: ה־`run_id`, סוג המודל, ושורה לכל צעד
+‏`--trace-out <path>` כותב את ה־trace של ריצת `review` לקובץ JSON: ה־`run_id`, סוג המודל, ושורה לכל צעד
 (הפעולה, הכלי, הארגומנטים, כל ניסיון, ה־`decision`, ‏`latency_ms` וסיכום קצר של התוצאה), לכל סוף ריצה של סוכן
 (הסטטוס) ולסוף הריצה (סטטוס הדוח). בכל שורה יש `run_id`. אין בקובץ מפתחות, ואין נתיבים מחוץ לפרויקט.
 
-`--simulate-transient <tool>:<n>` הוא **MOCK לדמו בלבד**: הכלי נכשל בשגיאה זמנית (`timeout`) ב־`n` הניסיונות
+‏`--simulate-transient <tool>:<n>` הוא **MOCK לדמו בלבד**: הכלי נכשל בשגיאה זמנית (`timeout`) ב־`n` הניסיונות
 הראשונים שלו, ואז הכלי האמיתי רץ (`tools/mocks.py`). הסוכנים לא יודעים על זה, והקריאה עוברת את כל הבדיקות הרגילות.
 
 שלוש הפקודות שיצרו את הקבצים המדומים ב־`docs/traces/`:
@@ -314,9 +322,9 @@ apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
 
 ## השוואת הקשר: full מול reduced
 
-`--context full|reduced` קובע כמה הקשר pen_tester עם מודל אמיתי מקבל (ברירת מחדל: `full`):
-- `full`: כל הצעדים הקודמים וכל הקובץ;
-- `reduced`: רק הצעד האחרון, ו־±5 שורות סביב כל ממצא.
+‏`--context full|reduced` קובע כמה הקשר pen_tester עם מודל אמיתי מקבל (ברירת מחדל: `full`):
+- ‏`full`: כל הצעדים הקודמים וכל הקובץ;
+- ‏`reduced`: רק הצעד האחרון, ו־±5 שורות סביב כל ממצא.
 
 הניסוי שואל אם הממצא בשורה 24 של `samples/context_far.py` אמיתי. הוא שומר כמה הודעות ותווים נשלחו, את ה־verdict, אם הוא נכון,
 ואילו שורות המודל לא ראה. ‏`--model llm` כותב ל־`docs/context_comparison.json`, ו־`--model scripted` (בלי מפתח, רק גדלים) ל־`docs/context_comparison_scripted.json`:

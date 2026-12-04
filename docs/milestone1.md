@@ -8,37 +8,49 @@
 
 ## 2. סכמת ה־State, ולמה
 
-`ReviewState` (‏`TypedDict` ב־`state.py`), אחד לכל ריצה: ‏`run_id`, הקובץ, ה־sha256, הממצאים, הניסיונות, הכרטיסים והדוח. ‏`InMemorySaver` עם `thread_id = run_id`: ריצות לא מתערבבות.
+‏`ReviewState` (‏`TypedDict` ב־`state.py`), אחד לכל ריצה: ‏`run_id`, הקובץ, ה־sha256, הממצאים, הניסיונות, הכרטיסים והדוח. ‏`InMemorySaver` עם `thread_id = run_id`: ריצות לא מתערבבות.
 
 ## 3. השוואת הקשר: full מול reduced
 
 ‏`shell=True` בשורה 24 של `samples/context_far.py` לא אמיתי: הפקודה קבועה (שורות 5–6, ‏39, ‏43); ב־reduced הן חסרו, והמודל שפט רק לפי `shell=True` על משתנה. ‏`openai/gpt-oss-120b`, ‏3 ריצות לכל מצב (`docs/context_comparison.json`).
 
+<div dir="rtl">
+
 | מצב | תווים | approx_tokens | שורות דרושות | תוצאה |
 |---|---|---|---|---|
 | full | 12,783 | 3,196 | 27/27 | נכון ב־2/3; ריצה 2: ‏`clarify` |
-| reduced | 8,939 | 2,235 | 7/27 | `real` (שגוי) ב־3/3 |
+| reduced | 8,939 | 2,235 | 7/27 | ‏`real` (שגוי) ב־3/3 |
+
+</div>
 
 ## 4. צוות מול סוכן יחיד (`--team single`, על `samples/login.py`)
 
+<div dir="rtl">
+
 | הגדרה | כרטיסים | צעדים | קריאות לכלים | זמן (חציון) |
 |---|---|---|---|---|
-| צוות | F1 `ready`, ‏F2 ו־F3 `needs_you` | 11 | 6 | 4.18 שניות |
+| צוות | ‏F1 `ready`, ‏F2 ו־F3 `needs_you` | 11 | 6 | 4.18 שניות |
 | סוכן יחיד | אותם | 11 | 6 | 4.13 שניות |
+
+</div>
 
 מודל מדומה, 3 ריצות לכל הגדרה; אותן החלטות בכוונה; ההבדל האמיתי דורש מודל אמיתי.
 
 ## 5. שינויים מההצעה (`docs/CHANGES.md`)
 
-timeout של Bandit: שגיאה זמנית; ‏`apply` אטומי; חדש: ‏`--context`, ‏pydantic, ‏`loop_detected`.
+‏timeout של Bandit: שגיאה זמנית; ‏`apply` אטומי; חדש: ‏`--context`, ‏pydantic, ‏`loop_detected`.
 
 ## 6. מה לקחנו מהשיעורים
+
+<div dir="rtl">
 
 | שיעור | מה לקחנו, ואיפה בקוד |
 |---|---|
 | 1 | **לולאת הסוכן** ותקציב צעדים: ‏`agents/base_agent.py`, ‏`tools/registry.py` |
 | 2 | **כלים כחוזה**, שגיאות וניסיונות: ‏`tools/contracts.py`, ‏`tests/tools/` |
-| 3 | **State וזיכרון**, full מול reduced: ‏`state.py`, ‏`experiments/context_compare.py` |
+| 3 | ‏**State וזיכרון**, full מול reduced: ‏`state.py`, ‏`experiments/context_compare.py` |
+
+</div>
 
 ## 7. מגבלות ידועות (כולן: `ARCHITECTURE.md` §6)
 
@@ -46,7 +58,11 @@ timeout של Bandit: שגיאה זמנית; ‏`apply` אטומי; חדש: ‏`-
 
 ## 8. מי עשה מה (‏AI: ‏`docs/ai_usage.md`)
 
+<div dir="rtl">
+
 | מי | מה |
 |---|---|
 | רן בן חמו | בנייה של M0–M7 והסוכן היחיד: קוד, טסטים, תיעוד |
 | חן קדוש | ‏PR #11 (‏30.10.2026): שינוי קטן בהערה; בדיקת הגרסה הסופית ואישור ההגשה (‏4.12.2026) |
+
+</div>
