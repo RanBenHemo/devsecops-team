@@ -13,6 +13,23 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/TOOLS.md` (חוזי הכלים), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
 
+## איפה כל רכיב של אבן דרך 1
+
+<div dir="rtl">
+
+| # | הרכיב בדף הדרישות | איפה הוא | במחברת |
+|---|---|---|---|
+| 1 | ‏README, ‏Colab, גרסאות, בלי סודות | `README.md`, ‏`colab/devsecops_milestone1.ipynb`, ‏`requirements.txt`, ‏`.env.example` | סעיפים 1–2 |
+| 2 | חוזי כלים, אימות, הרשאות, שגיאות זמניות וקבועות, timeout וניסיונות | ‏`docs/TOOLS.md` (נוצר מ־`tools/contracts.py`), ‏`tools/registry.py`, ‏`tools/errors.py` | — |
+| 3 | לפחות 3 טסטים לכל כלי, בפקודה אחת ובלי שירות | ‏`tests/tools/test_<tool>.py` (10 לכל כלי), ‏`tools/mocks.py` | סעיף 3 |
+| 4 | ‏State, שתי שיחות נפרדות, השוואת הקשר | ‏`state.py`, ‏`orchestrator.py`, הטסט `test_two_runs_on_one_compiled_graph_never_mix` ב־`tests/test_runs.py`, ‏`experiments/context_compare.py`, ‏`docs/context_comparison.json` | סעיפים 6–7 |
+| 5 | לולאה, תנאי עצירה, traces | `agents/base_agent.py`, ‏`docs/traces/normal_run.json`, ‏`docs/traces/transient_failure_run.json`, ‏`tests/test_traces.py` | סעיפים 4–5 |
+| 6 | סיכום של עד 2 עמודים | `docs/milestone1.md` | — |
+| 7 | נספח AI | `docs/ai_usage.md` | — |
+| + | סוכן יחיד (בקשת המרצה) | `agents/solo.py`, ‏`docs/team_vs_single.json` | סעיף 8 |
+
+</div>
+
 ## מבנה הקבצים מול דף הדרישות
 
 דף הדרישות מציע מבנה `src/`. אצלנו כל סוכן, כלי ומתאם מודל נמצא בקובץ משלו (כך כתוב ב־`AGENTS.md`), ולכן המבנה מפוצל יותר:
