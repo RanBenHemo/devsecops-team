@@ -1,4 +1,5 @@
-"""The team run (main.py review) as a LangGraph graph. Only this file imports LangGraph.
+"""The team run (main.py review) as a LangGraph graph. Only this file and
+agents/agent_graph.py (each agent's own loop, run inside the nodes) import LangGraph.
 
 LangGraph in four words:
 - State: one dict that the whole run shares (ReviewState). Every node reads it

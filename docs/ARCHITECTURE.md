@@ -4,7 +4,7 @@
 
 שלושה סוכנים עובדים בתור: **pen_tester** מוצא חולשות, **developer** מציע תיקון קטן כ־diff,
 **tester** בודק את התיקון על עותק. אדם מחליט מה להחיל. אף סוכן לא כותב לקובץ המקורי.
-את ריצת הצוות מנהל `orchestrator.py`, גרף של LangGraph (סעיף 1א). רק אדם יכול לכתוב לקובץ, עם `main.py apply` (סעיף 1ב). לכל ריצה יש `run_id` ו־State משלה (סעיף 1ג). `review --team single` מריץ את אותו pipeline עם סוכן יחיד, כ־baseline וכגיבוי (סעיף 1ה).
+את ריצת הצוות מנהל `orchestrator.py`, גרף של LangGraph (סעיף 1א). רק אדם יכול לכתוב לקובץ, עם `main.py apply` (סעיף 1ב). לכל ריצה יש `run_id` ו־State משלה (סעיף 1ג). `review --team single` מריץ את אותו pipeline עם סוכן יחיד, כ־baseline וכגיבוי (סעיף 1ה). כל סוכן מריץ את הלולאה שלו כ־subgraph קטן של LangGraph (סעיף 1ו).
 
 עיקרון מרכזי: **המודל בוחר, האפליקציה אוכפת.** המודל רק מחזיר פעולת JSON אחת בכל צעד
 (`tool`, `final` או `clarify`). האפליקציה בודקת כל פעולה לפני שהיא רצה, וכל ריצה נגמרת באחד
@@ -109,8 +109,8 @@ graph TD;
   לממצא רגיל יש 3 ניסיונות. לממצא של Bandit בלבד יש ניסיון אחד (`BANDIT_ONLY_ATTEMPTS`), והכרטיס שלו `needs_you` גם אחרי `approve`.
 - **`report`:** בונה את הדוח: הכרטיסים, מה שלא נעשה, ה־sha256 של המקור ומספר הבקשות לכל מודל.
 
-הסוכנים לא יודעים שיש גרף. הגרף רק קובע את הסדר, וכל הכללים נאכפים עדיין על ידי הסוכנים והאפליקציה.
-רק `orchestrator.py` מייבא את LangGraph.
+הסוכנים לא יודעים שיש גרף צוות. הגרף רק קובע את הסדר, וכל הכללים נאכפים עדיין על ידי הסוכנים והאפליקציה.
+רק `orchestrator.py` ו־`agents/agent_graph.py` (הלולאה של כל סוכן, סעיף 1ו) מייבאים את LangGraph.
 
 ## 1ג. סכמת ה־State וריצות (שלב M4)
 
@@ -252,6 +252,107 @@ flowchart TD
 
 עם המודל המדומה שתי ההגדרות עושות בדיוק אותה עבודה, וההבדל בזמן הוא רעש. ההבדל האמיתי בין צוות לסוכן יחיד (ספק לכל תפקיד, prompt ממוקד, מספר בקשות) יופיע רק עם מודל אמיתי.
 
+## 1ו. לולאת הסוכן כ־subgraph (שלב M2-1)
+
+כל סוכן (pen_tester, ‏developer, ‏tester ו־solo) מריץ את הלולאה שלו כגרף LangGraph קטן משלו, ב־`agents/agent_graph.py`.
+זו אותה לולאה של שיעור 4, שהייתה לולאת `while` ב־`base_agent.py`, אחרי המרה לגרף כמו בשיעור 5.
+הלולאה הישנה נשמרה בלי שינוי ב־`lesson4_loop/base_agent_loop.py`, כהשוואה. האפליקציה לא משתמשת בה.
+
+‏**Subgraph** הוא גרף שרץ מתוך צומת של גרף אחר: הצמתים `scan`, ‏`develop` ו־`verify` של גרף הצוות קוראים לסוכן, והסוכן מריץ את הגרף שלו.
+
+את התרשים צייר LangGraph מהקוד, עם `agent.graph.graph.get_graph().draw_mermaid()`, וטסט בודק שהוא זהה למה שהקוד מצייר עכשיו.
+קו מלא הוא edge רגיל, וקו מקווקו הוא conditional edge עם התווית שלו.
+
+```mermaid
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	decide(decide)
+	execute(execute)
+	finish(finish)
+	ask_human(ask_human)
+	invalid(invalid)
+	stop_loop(stop_loop)
+	stop_budget(stop_budget)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> decide;
+	decide -. &nbsp;clarify&nbsp; .-> ask_human;
+	decide -. &nbsp;tool call&nbsp; .-> execute;
+	decide -. &nbsp;final, or the model failed&nbsp; .-> finish;
+	decide -. &nbsp;not a valid action&nbsp; .-> invalid;
+	decide -. &nbsp;no steps left, or deadline&nbsp; .-> stop_budget;
+	execute -. &nbsp;next step&nbsp; .-> decide;
+	execute -. &nbsp;the tool failed every attempt&nbsp; .-> finish;
+	execute -. &nbsp;no steps left in the retries&nbsp; .-> stop_budget;
+	execute -. &nbsp;the same call again&nbsp; .-> stop_loop;
+	ask_human --> __end__;
+	finish --> __end__;
+	invalid --> __end__;
+	stop_budget --> __end__;
+	stop_loop --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+```
+
+**מה כל צומת עושה** (כל צומת עושה דבר אחד; כל צומת סיום קובע `status` אחד):
+
+<div dir="rtl">
+
+| צומת | מה הוא עושה | `status` |
+|---|---|---|
+| `decide` | בודק תקציב ואז deadline, ורק אז שואל את המודל (`model.decide`). על `final` הוא מריץ גם את `check_final` של הסוכן: המודל בוחר, האפליקציה בודקת. | – |
+| `execute` | בודק חזרה (`done_calls`), ואז מריץ את הכלי דרך `tools.registry.execute`, עם הניסיונות החוזרים. כל ניסיון נוסף עולה צעד. | – |
+| `finish` | התוצאה של הסוכן (`finish`), או תוצאת שגיאה (`finish_with_error`) כשהמודל או הכלי נכשלו | `final` |
+| `ask_human` | השאלה של המודל לאדם | `clarify` |
+| `invalid` | פעולה לא מוכרת, או `final` ששובר כלל של הסוכן | `invalid_action` |
+| `stop_loop` | אותה קריאה מוצלחת שוב | `loop_detected` |
+| `stop_budget` | נגמרו הצעדים (גם באמצע הניסיונות), או שה־deadline עבר (גם כשהמודל נכשל אחרי שעבר) | `budget_exhausted` |
+
+</div>
+
+**הקשתות המותנות (route maps).** צומת לא בוחר את הצומת הבא בעצמו. הוא שומר ב־`outcome` תווית קצרה, ומילון אחד לכל צומת מקור הופך אותה לצומת הבא.
+התוויות הן מה שמופיע על החצים בתרשים:
+- ‏`AFTER_DECIDE`: ‏`tool call` ← `execute`, ‏`final, or the model failed` ← `finish`, ‏`clarify` ← `ask_human`, ‏`not a valid action` ← `invalid`, ‏`no steps left, or deadline` ← `stop_budget`.
+- ‏`AFTER_EXECUTE`: ‏`next step` ← `decide`, ‏`the same call again` ← `stop_loop`, ‏`the tool failed every attempt` ← `finish`, ‏`no steps left in the retries` ← `stop_budget`.
+
+לולאת המודל והכלים היא `decide` ← `execute` ← `decide` וכן הלאה, עד שמגיעים לצומת סיום.
+
+**השדות של `AgentState`.** ‏**Reducer** הוא פונקציה שאומרת ל־LangGraph איך לחבר ערך חדש לערך הקיים. עם `operator.add` צומת מחזיר רק את הפריטים החדשים, והם נוספים לסוף הרשימה. בשדה רגיל ערך חדש מחליף את הישן.
+
+<div dir="rtl">
+
+| שדה | מה הוא | reducer |
+|---|---|---|
+| `trace` | שורה לכל צעד | ‏`operator.add` |
+| `actions` | פעולות הכלים שרצו | ‏`operator.add` |
+| `observations` | התוצאות שלהן, באותו סדר | ‏`operator.add` |
+| `done_calls` | החתימות של הקריאות שהצליחו (רשימה ולא set, כי רשימות מתחברות עם `+`) | ‏`operator.add` |
+| `task` | הקלט של הסוכן (`file_path`, ‏`finding`, ‏`proposal` ועוד) | רגיל |
+| `max_steps`, ‏`steps_used` | התקציב, וכמה צעדים נוצלו: אחד לכל החלטה, ועוד אחד לכל ניסיון נוסף של כלי | רגיל |
+| `action`, ‏`entry` | הפעולה של הצעד הנוכחי, ושורת ה־trace שלו עד שצומת מוסיף אותה ל־`trace` | רגיל |
+| `outcome`, ‏`reason` | התווית של החץ הבא, והשגיאה או הכלל שהופר שמסיימים את הריצה | רגיל |
+| `status`, ‏`result` | נקבעים רק בצומת סיום | רגיל |
+
+</div>
+
+**איך `BaseAgent.run()` מפעיל את הגרף:**
+- החתימה וערך ההחזרה (`status`, ‏`result`, ‏`trace`) לא השתנו, ולכן אף קוד שקורא לסוכן לא השתנה.
+- ‏`run()` בודק את `max_steps`, נותן למודל את ה־deadline, ומריץ את הגרף עם `recursion_limit = 2 * max_steps + 6`.
+  ריצה צריכה לכל היותר `2 * max_steps + 2` הרצות של צמתים: `decide` ו־`execute` לכל צעד, ועוד ה־`decide` האחרון וצומת הסיום.
+  השאר הוא מרווח ביטחון, כך שהתקציב של הסוכן תמיד עוצר ראשון. טסט בודק את זה עם `max_steps` של 1 ושל 5.
+- המודל מקבל בדיוק את ה־dict שקיבל בלולאה הישנה: הקלט של הסוכן, באותו סדר מפתחות, עם `actions` ו־`observations` עד עכשיו. הוא לא רואה אף שדה של הגרף.
+- ‏`on_step` נקרא כששורת trace נסגרת (ב־`execute`, או בצומת הסיום), ו־`on_end` בסוף `run()`. אלה אותם רגעים כמו קודם, ולכן `--trace` ו־`--trace-out` לא השתנו.
+- הכלי רץ דרך `run_tool` ב־`base_agent.py`, שקורא ל־`tools.registry.execute`. האפליקציה אוכפת בדיוק כמו קודם.
+- הגרף נבנה פעם אחת לכל סוכן, בלי checkpointer (`checkpointer=False`), כי ריצת סוכן קצרה ולא נעצרת באמצע.
+  גם כשהוא רץ בתוך צומת של גרף הצוות, הוא לא משתמש ב־checkpointer של הצוות. טסט בודק שאין ב־checkpointer של הצוות אף שמירה של subgraph.
+- ‏**שקילות לשיעור 4:** ‏`tests/test_agent_graph.py` מריץ את הצוות המדומה על `login.py`, ‏`injection.py` ו־`context_far.py`, פעם עם הגרף ופעם עם הלולאה הישנה.
+  הוא בודק שה־dicts שהמודלים קיבלו, כל שורות ה־trace, הסטטוסים, התוצאות והקריאות ל־`on_step` ול־`on_end` זהים, באותו סדר (חוץ מזמנים).
+
 ## 2. תיקיות וייבואים
 
 כל חץ אומר "מייבא את". רק ייבואים בתוך הפרויקט, בלי הספרייה הסטנדרטית.
@@ -263,7 +364,7 @@ flowchart LR
         config["config.py"]
         state["state.py"]
         deadline["deadline.py"]
-        orchestrator["orchestrator.py<br/>(רק כאן LangGraph)"]
+        orchestrator["orchestrator.py<br/>(LangGraph: גרף הצוות)"]
         solo_flow["solo_flow.py"]
         reports["reports.py"]
         trace_file["trace_file.py"]
@@ -271,6 +372,7 @@ flowchart LR
 
     subgraph AGENTS["agents/"]
         base_agent["base_agent.py"]
+        agent_graph["agent_graph.py<br/>(LangGraph: לולאת הסוכן)"]
         pen_tester["pen_tester.py"]
         developer["developer.py"]
         tester["tester.py"]
@@ -313,7 +415,8 @@ flowchart LR
     reports --> config & findings
     apply_fixes --> config & reports & registry & patch & verify & workspace
 
-    base_agent --> config & llm_adapter & registry
+    base_agent --> config & agent_graph & registry
+    agent_graph --> config & llm_adapter
     pen_tester --> base_agent & state & config & findings
     developer --> base_agent & state & registry & config
     tester --> base_agent & state & verify & workspace & config
@@ -335,6 +438,8 @@ flowchart LR
 ```
 
 `scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
+
+`lesson4_loop/base_agent_loop.py` (הלולאה הישנה, להשוואה) מייבא את `config.py`, ‏`models/llm_adapter.py` ו־`tools/registry.py`. רק `tests/test_agent_graph.py` מייבא אותו.
 
 `experiments/context_compare.py` (שלב M5) מייבא את `config.py`, ‏`agents/pen_tester.py`, ‏`models/llm_adapter.py`, ‏`models/llm_pen_tester.py` ו־`tools/analyze_code.py`. אף מודול של האפליקציה לא מייבא אותו.
 
@@ -358,7 +463,10 @@ flowchart LR
 | `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
-| `agents/base_agent.py` | לולאת הסוכן: שואל את המודל, מריץ כלים רק דרך ה־registry, ומסיים בסטטוס אחד. זוכר את הקריאות שהצליחו (`done_calls`), ועוצר ב־`loop_detected` כשאותה קריאה חוזרת. בסוף כל ריצה קורא ל־`on_end` עם הסטטוס. | ⚙️ |
+| `agents/base_agent.py` | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_final`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. | ⚙️ |
+| `agents/agent_graph.py` | לולאת הסוכן כ־subgraph של LangGraph (סעיף 1ו): ‏`AgentState` עם reducers, הצמתים `decide` ו־`execute`, חמשת צמתי הסיום, ה־route maps ‏`AFTER_DECIDE` ו־`AFTER_EXECUTE`, ‏`recursion_limit` וזיהוי חזרה (`done_calls`). | ⚙️ |
+| `lesson4_loop/__init__.py` | הופך את `lesson4_loop/` לחבילה, כדי שהטסטים יוכלו לייבא את הלולאה הישנה. | ⚙️ |
+| `lesson4_loop/base_agent_loop.py` | לולאת ה־`while` של שיעור 4, כפי שהייתה ב־`base_agent.py` לפני M2-1, בלי שינוי (חוץ מהערה בראש הקובץ). להשוואה בלבד: האפליקציה לא משתמשת בה. | ⚙️ |
 | `agents/pen_tester.py` | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. | 🔴 |
 | `agents/developer.py` | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. | 🔵 |
 | `agents/tester.py` | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. | 🟢 |
@@ -403,6 +511,7 @@ flowchart LR
 | `tests/tools/test_<tool>.py` | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
 | `tests/tools/test_mocks.py` | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
+| `tests/test_agent_graph.py` | טסטים ל־subgraph של הסוכן (M2-1): שקילות ללולאה של שיעור 4 בריצת הצוות על שלוש דוגמאות (ה־dict של המודל, ה־trace, הסטטוסים, התוצאות ו־`on_step`/`on_end`), כל סטטוס דרך צומת הסיום שלו, ‏`LLMError` אחרי ה־deadline ← `stop_budget`, ניסיון שנכשל עולה צעד, התקציב עוצר לפני `recursion_limit` (‏`max_steps` 1 ו־5), אין checkpoint של subgraph בגרף הצוות, וה־Mermaid בסעיף 1ו זהה לקוד. | 🧪 |
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
 | `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
@@ -547,12 +656,13 @@ flowchart LR
   - הכשלים מוזרקים עם `tools/mocks.py`. הוא מחליף את הכלי ב־`registry.FUNCTIONS` רק לטסט אחד, והסוכן עדיין קורא לכלי בשם האמיתי שלו, דרך אותן בדיקות.
   - `pytest -q` משורש הפרויקט מריץ הכל: בלי רשת, בלי מפתח ובלי עלות.
 - **מספר צעדים:** pen_tester עד 4, developer עד 5 לכל ממצא, tester עד 4 לכל הצעה, ו־solo עד 5 לכל ריצה (`SOLO_MAX_STEPS`). אחר כך הסטטוס הוא `budget_exhausted`.
+  הבדיקה נמצאת בצומת `decide` של ה־subgraph. מעליה יש עוד גבול, `recursion_limit = 2 * max_steps + 6` הרצות של צמתים, שהתקציב תמיד מגיע אליו קודם (סעיף 1ו).
 - **הסוכן היחיד (`--team single`):** אותן בדיקות בדיוק, לפי השלב: שני הסורקים לפני verdict, בלי ממצאים שנוספו או הושמטו, ה־diff נבנה על ידי האפליקציה, approve רק מתוצאות הכלים, ואף כתיבה לקובץ המקורי.
   ה־allowlist שלו הוא ששת הכלים של הסוכנים, בלי apply. טסטים ב־`tests/test_solo.py`.
 - **זיהוי חזרה (`done_calls`, כמו בשיעור 4):** הסוכן זוכר את החתימה של כל קריאה שהצליחה: שם הכלי והארגומנטים, ממוינים לפי שם השדה.
   - אותה קריאה שוב עוצרת את הריצה עם `loop_detected`, וה־`decision` הוא `rejected: loop_detected`. הכלי לא רץ שוב.
   - קריאה שנכשלה לא נזכרת, ולכן המודל יכול לבקש אותה שוב.
-  - **סדר הבדיקות בכל צעד:** תקציב (לולאת ה־while) ← חזרה (`done_calls`) ← הרשאה וקלט (ה־registry) ← הרצה.
+  - **סדר הבדיקות בכל צעד:** תקציב (הצומת `decide`) ← חזרה (`done_calls`, בצומת `execute`) ← הרשאה וקלט (ה־registry) ← הרצה.
 - **pen_tester:**
   - אין `final` לפני ש־`analyze_code` ו־`run_bandit` רצו שניהם על הקובץ שבבדיקה. קריאה על קובץ אחר לא נחשבת.
   - אם אחד הכלים נכשל, התוצאה היא `input_error` בלי ממצאים.
@@ -623,6 +733,9 @@ flowchart LR
 - **ה־feedback הוא DATA רק ברמת ה־prompt.** האפליקציה לא יכולה להבטיח שה־developer מתעלם מהוראות שהוכנסו ל־feedback. מה שהיא כן מבטיחה הוא שכל הצעה עוברת את אותה בדיקה.
 - **אין המשך לריצה שנעצרה.** ה־checkpointer הוא `InMemorySaver`, שנמחק כשהתהליך נגמר, ו־`main.py` יוצר `run_id` חדש בכל הרצה. לכן `review` שנעצר מתחיל מההתחלה.
   ה־checkpointer משמש לבידוד בין ריצות, לא לשמירה לטווח ארוך.
+- **‏`clarify` עדיין מסיים את ריצת הסוכן.** ל־subgraph של הסוכן אין checkpointer, ולכן הוא לא יכול לעצור באמצע ולהמשיך. עצירה עם `interrupt` והמשך אחרי תשובה יגיעו לגרף הצוות בשלב M2-2.
+- **‏`check_final` של developer כותב לתוך ה־dict.** הוא שומר שם את `checked_diff`, ו־`finish` קורא אותו אחר כך. לכן `decide` שומר את ה־dict הזה ב־`task` לפני `finish`.
+  זה קשר נסתר בין שתי מתודות, שעבר מהלולאה הישנה כמו שהוא.
 - **ה־`run_id` קצר.** ‏8 תווי hex הם כ־4 מיליארד ערכים. התנגשות כמעט בלתי אפשרית בפרויקט הזה, אבל האפליקציה לא בודקת אותה.
 - **תקרת הבקשות היא לריצה אחת.** האפליקציה לא יודעת כמה בקשות כבר נוצלו היום מהמכסה של OpenRouter.
 - **טסטי התנהגות יש רק ל־login.py, ל־injection.py ול־bandit_cases.py** (ל־bandit_cases רק works). לכל קובץ אחר התוצאה היא `not_available`, ולכן אין approve.
