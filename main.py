@@ -1,10 +1,13 @@
 """Run the agents on one file.
 
 Usage:
-    main.py review <file> [--model scripted|llm] [--team team|single] [--keep-work] [--trace]
+    main.py review [<file>] [--model scripted|llm] [--team team|single] [--keep-work] [--trace]
                    [--context full|reduced] [--trace-out <path>] [--simulate-transient <tool>:<n>]
         The team run (orchestrator.py): pen_tester -> developer -> tester, with up
         to 3 attempts per finding. Writes decision cards to reports/.
+        With no usable file, the graph asks for one (interrupt): in a terminal the
+        answer is read from stdin (at most config.MAX_QUESTIONS questions); otherwise
+        the question is printed and the exit code is 4.
         --team single runs the same steps with ONE agent (agents/solo.py, solo_flow.py),
         the baseline for the comparison. It has only a scripted model for now.
         --trace-out writes the run's trace as JSON (trace_file.py).
@@ -20,7 +23,9 @@ Usage:
 Exit code: 0 = no real findings (apply: applied), 1 = at least one real finding,
            2 = error, a run that did not end in final, a failed developer or tester run,
                the run deadline passed before the work was done, or an unexpected crash,
-           3 = apply refused (the reason is printed).
+           3 = apply refused (the reason is printed),
+           4 = review has no usable file and stdin is not a terminal: the question is printed,
+               nothing was scanned or written. Run again with a file.
 """
 
 import argparse
@@ -34,7 +39,7 @@ from agents.pen_tester import PenTester
 from agents.solo import SoloAgent
 from agents.tester import Tester
 from deadline import Deadline
-from orchestrator import Orchestrator
+from orchestrator import Orchestrator, question_of
 from models.llm_developer import LLMDeveloperModel
 from models.llm_pen_tester import LLMPenTesterModel
 from models.llm_tester import LLMTesterModel
@@ -80,7 +85,8 @@ def run_command(argv):
 
 def review_command(argv):
     parser = argparse.ArgumentParser(prog="main.py review", description="Run the whole team on one file.")
-    parser.add_argument("file_path", help="path to a .py file inside the project")
+    parser.add_argument("file_path", nargs="?", default=None,
+                        help="path to a .py file inside the project (if missing or not usable, the team asks for one)")
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
     parser.add_argument("--team", choices=("team", "single"), default="team",
                         help="team = three agents (default); single = one agent does all the work (scripted only)")
@@ -130,6 +136,16 @@ def review_command(argv):
                                     prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
     with simulated_transient(args.simulate_transient):
         state = orchestrator.review(args.file_path, run_id)
+        # No usable file: the graph stopped in ask_user (interrupt) and waits for an answer.
+        while (question := question_of(state)) is not None:
+            if not sys.stdin.isatty():
+                # Nobody can answer, and the run cannot be resumed later: the checkpointer is in memory.
+                print(json.dumps({"status": "needs_input", "run_id": run_id, "question": question,
+                                  "message": "Run again with a file: main.py review <file.py>"},
+                                 indent=2, ensure_ascii=False))
+                return 4
+            print(question, file=sys.stderr, flush=True)
+            state = orchestrator.resume(run_id, sys.stdin.readline())
     report = state["final_report"]
     files = write_report(report)
 

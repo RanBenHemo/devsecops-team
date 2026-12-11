@@ -9,6 +9,7 @@ refuse if the file changed since the review.
 
 import hashlib
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -105,7 +106,9 @@ def write_report(report):
     """Write the .json and .md files. Returns their paths relative to the project."""
     folder = Path(config.REPORTS_DIR)
     folder.mkdir(parents=True, exist_ok=True)
-    base = f"{Path(report['file']).stem}-{datetime.now():%Y%m%d-%H%M%S}"
+    # The file may be missing, or a human's answer that was not usable: keep only safe characters.
+    stem = re.sub(r"[^\w.-]", "_", Path(report["file"]).stem) if report.get("file") else ""
+    base = f"{stem or 'no-file'}-{datetime.now():%Y%m%d-%H%M%S}"
     if report.get("run_id"):
         base += f"-{report['run_id']}"  # each run's files carry its run id
     stem, number = base, 1

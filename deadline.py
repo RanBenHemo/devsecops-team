@@ -24,3 +24,10 @@ class Deadline:
 
     def passed(self):
         return self.remaining() <= 0
+
+    def restart(self):
+        """Start the same time limit again from now. The review graph calls it when it resumes
+        after a question to the human: the time spent waiting for the answer does not count.
+        Everything that holds this Deadline (agents, model clients) sees the new end."""
+        self.end = now() + self.seconds
+        self.hit = False
