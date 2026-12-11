@@ -1,6 +1,6 @@
 # DevSecOps Agent Team
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RanBenHemo/devsecops-team/blob/main/colab/devsecops_milestone1.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RanBenHemo/devsecops-team/blob/main/colab/devsecops_milestone2.ipynb)
 
 Three AI agents that check Python code for security issues:
 - Pen tester: finds weaknesses
@@ -14,6 +14,8 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/TOOLS.md` (חוזי הכלים), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
 
 ## איפה כל רכיב של אבן דרך 1
+
+המחברת `colab/devsecops_milestone1.ipynb` והסעיפים שלה בעמודה "במחברת" נמצאים בתג `milestone-1`. בענף `main` היא הוחלפה במחברת של אבן דרך 2.
 
 <div dir="rtl">
 
@@ -50,10 +52,11 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 ## הרצה ב־Google Colab
 
-הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_milestone1.ipynb`. ב־Colab בוחרים Runtime → Run all.
-המחברת מורידה את הריפו, מתקינה את התלויות, מריצה את הטסטים ומריצה דמו עם המודל המדומה, בלי מפתח.
-אחר כך היא מציגה את שני קובצי ה־trace כטבלה, את השוואת ההקשר (המדומה מורצת, האמיתית נקראת מהקובץ השמור), את הצוות מול הסוכן היחיד ואת הגרף של הצוות.
-את הגרף היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png`. כדי ליצור את התמונה מחדש:
+הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_milestone2.ipynb`. ב־Colab בוחרים Runtime → Run all.
+המחברת מורידה את הריפו, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
+אחר כך היא מציירת את גרף הצוות ואת ה־subgraph של הסוכן, ומריצה עם המודל המדומה את הדמואים של `scripts/milestone2_demo.py`:
+ריצת review עם `node_log`, מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`) ושתי שיחות נפרדות.
+את הגרפים היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png` (לגרף הצוות) או את טקסט ה־Mermaid. כדי ליצור את התמונה מחדש:
 
 ```
 # Windows
