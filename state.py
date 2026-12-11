@@ -1,9 +1,10 @@
 """Data shapes: the state of one review run (ReviewState), and what agents return."""
 
+import operator
 import re
 import uuid
 from dataclasses import asdict, dataclass, field
-from typing import TypedDict
+from typing import Annotated, TypedDict, get_origin, get_type_hints
 
 # A run id: 8 hex characters, made by the application (new_run_id), never by a model.
 RUN_ID = re.compile(r"^[0-9a-f]{8}$")
@@ -31,12 +32,19 @@ class ReviewState(TypedDict, total=False):
     thread_id = run_id (InMemorySaver), so two runs never share a state. Nothing in
     it is kept after the run except the report the application writes to reports/.
     Each node returns only the keys it changes.
+
+    The lists that grow (cards, not_done, node_log) have a reducer, operator.add: a node
+    returns only its NEW items ({"cards": [card]}), and LangGraph adds them to the end.
+    The start input passes through the reducer too, so every run starts them empty.
     """
 
     run_id: str
     """The run's id. Made by the application when the run starts; never changes."""
-    file_path: str
-    """The file under review, as the user gave it. Set at the start; never changes."""
+    file_path: str | None
+    """The file under review, as the user gave it. Set at the start; ask_user replaces it
+    with the human's answer when it was missing or not usable."""
+    questions: int
+    """How many questions ask_user has asked in this run (at most config.MAX_QUESTIONS)."""
     sha256: str | None
     """The sha256 of the original file. Written by scan; apply checks it later."""
     findings_report: dict | None
@@ -54,16 +62,35 @@ class ReviewState(TypedDict, total=False):
     """The developer's latest proposal, waiting for verify. Set by develop; cleared on a retry."""
     outcome: str
     """What develop or verify decided (verify, develop, done, stop). Read only by the conditional edges."""
-    cards: list
-    """One decision card per finished finding. develop and verify add them."""
-    not_done: list
-    """Findings that were not finished. scan sets it if it fails; report adds the rest."""
+    cards: Annotated[list, operator.add]
+    """One decision card per finished finding. develop and verify add them (reducer: only the new card)."""
+    not_done: Annotated[list, operator.add]
+    """Findings that were not finished. scan or ask_user add "all findings" if the run cannot
+    start; report adds the rest (reducer: only the new items)."""
+    node_log: Annotated[list, operator.add]
+    """The readable trace of the graph: one {"node", "finding_id", "summary"} per node run, in order
+    (reducer: each node run adds its own entry)."""
     stop_reason: str | None
-    """Why the run stopped early (a deadline or an agent error), or None. Set by any node that stops."""
+    """Why the run stopped early (a deadline, an agent error, or no usable file), or None. Set by any node that stops."""
     runs: dict
     """The traces of every agent run in this run. scan, develop and verify add theirs."""
     final_report: dict
     """The report for the human. Written once, by report, at the end."""
+
+
+# The ReviewState fields with a reducer: a node's update ADDS to them instead of replacing them.
+ADDED_FIELDS = tuple(name for name, kind in get_type_hints(ReviewState, include_extras=True).items()
+                     if get_origin(kind) is Annotated)
+
+
+def apply_update(state, update):
+    """A node's update applied as LangGraph applies it: the fields with a reducer get the new
+    items added at the end, every other field is replaced. solo_flow.py uses it (no graph)."""
+    merged = {**state, **update}
+    for name in ADDED_FIELDS:
+        if name in update:
+            merged[name] = list(state.get(name, [])) + list(update[name])
+    return merged
 
 
 REPORT_STATUSES = ("findings", "no_findings", "input_error")

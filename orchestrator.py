@@ -21,11 +21,19 @@ graph is compiled once with a checkpointer (InMemorySaver), and every invoke
 passes thread_id = run_id, so LangGraph keeps each run's state apart and
 graph.get_state(run_config(run_id)) reads one run. The model never sees or
 chooses the run_id.
+
+Missing information (lesson 5): when the run has no usable file, the graph stops
+in ask_user with interrupt() and waits for the human's answer. review() then
+returns a state with "__interrupt__", and resume(run_id, answer) continues the
+same run (the same thread_id) from ask_user. The checkpointer is in memory, so
+this works only inside the same process.
 """
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 
+import config
 import reports
 from state import ReviewState, new_run_id
 from tools.findings import only_bandit
@@ -55,15 +63,18 @@ class Orchestrator:
 
     def build_graph(self):
         graph = StateGraph(ReviewState)
-        graph.add_node("scan", self.scan)
-        graph.add_node("next_finding", self.next_finding)
-        graph.add_node("develop", self.develop)
-        graph.add_node("verify", self.verify)
-        graph.add_node("report", self.report)
+        # logged() adds each node run's entry to node_log, the readable trace of the graph.
+        for name, node in (("ask_user", self.ask_user), ("scan", self.scan), ("next_finding", self.next_finding),
+                           ("develop", self.develop), ("verify", self.verify), ("report", self.report)):
+            graph.add_node(name, self.logged(name, node))
 
         # Each conditional edge returns a label; the dict maps the label to the next node.
         # The labels also appear on the arrows of the drawn graph.
-        graph.add_edge(START, "scan")
+        graph.add_conditional_edges(START, self.check_file, {
+            "usable file": "scan", "no usable file": "ask_user"})
+        graph.add_conditional_edges("ask_user", self.after_ask_user, {
+            "usable file": "scan", "not usable: ask again": "ask_user",
+            "no answer, or no questions left": "report"})
         graph.add_conditional_edges("scan", self.after_scan, {
             "real findings": "next_finding", "none or error": "report"})
         graph.add_conditional_edges("next_finding", self.after_next_finding, {
@@ -80,14 +91,19 @@ class Orchestrator:
     def review(self, file_path, run_id=None):
         """Run the whole graph on one file, as a new run. Returns the final state; the report is in final_report.
 
+        If the file is missing or not usable, the graph stops in ask_user: the returned state
+        then has "__interrupt__" (see question_of) and no final_report; continue with resume().
+
         run_id is made here if the application did not make one. Every run starts from a fresh
         state, the agents' models forget the counts of the last run, and the copies of this run
         live in their own folder (tools/workspace.py).
         """
         run_id = run_id or new_run_id()
-        start = {"run_id": run_id, "file_path": file_path, "queue": [], "finding": None, "attempts": [],
-                 "proposal": None, "cards": [], "not_done": [], "stop_reason": None,
-                 "runs": {"pen_tester": None, "developer": [], "tester": []}}
+        # The lists with a reducer (cards, not_done, node_log) start empty: on a new thread the
+        # reducer adds the start input to nothing, so nothing from another run can come in.
+        start = {"run_id": run_id, "file_path": file_path, "questions": 0, "queue": [], "finding": None,
+                 "attempts": [], "proposal": None, "cards": [], "not_done": [], "node_log": [], "stop_reason": None,
+                 "findings_report": None, "runs": {"pen_tester": None, "developer": [], "tester": []}}
         for agent in (self.pen_tester, self.developer, self.tester):
             agent.model.start_run()
         start_run(run_id)
@@ -101,7 +117,43 @@ class Orchestrator:
         solo_flow.py replaces this with a plain loop over the same nodes."""
         return self.graph.invoke(start, run_config(run_id))
 
+    def resume(self, run_id, answer):
+        """Continue a run that stopped in ask_user, with the human's answer.
+
+        The same thread_id, so LangGraph continues the same run: ask_user runs again from its
+        first line, and interrupt() returns the answer this time. The run deadline starts again,
+        because the time spent waiting for the human does not count. The models keep their
+        counts: it is the same run.
+        """
+        if self.deadline is not None:
+            self.deadline.restart()
+        start_run(run_id)
+        try:
+            return self.graph.invoke(Command(resume=answer), run_config(run_id))
+        finally:
+            end_run(self.keep_work)
+
     # ---------- nodes ----------
+
+    def ask_user(self, state):
+        """Missing information: ask the human for a usable file, then use the answer.
+
+        No side effect before the interrupt() line. After the answer, LangGraph runs this node
+        again from its first line, so everything above interrupt() runs twice: it only reads the
+        state. The --trace line (emit) and the node_log entry come after the answer.
+        """
+        question = file_question(state["file_path"])
+        answer = interrupt({"question": question, "run_id": state["run_id"]})
+
+        self.emit("ask_user")
+        answer = answer.strip() if isinstance(answer, str) else ""
+        questions = state["questions"] + 1
+        if not answer:
+            return stop_before_scan(state["file_path"], questions, "no file was given")
+        if file_problem(answer) and questions >= config.MAX_QUESTIONS:
+            return stop_before_scan(answer, questions, f"no usable file after {config.MAX_QUESTIONS} answers")
+        # The answer is checked again, exactly like a file from the command line, by after_ask_user.
+        return {"file_path": answer, "questions": questions}
 
     def scan(self, state):
         self.emit("scan")
@@ -153,8 +205,7 @@ class Orchestrator:
                        "feedback": f"the developer skipped it: {proposal['explanation']}"}
             card = self.card(state, "needs_you", attempts + [attempt],
                              [f"ה־developer לא הציע תיקון: {proposal['explanation']}"])
-            return {"runs": runs, "attempts": attempts + [attempt], "cards": state["cards"] + [card],
-                    "outcome": "done"}
+            return {"runs": runs, "attempts": attempts + [attempt], "cards": [card], "outcome": "done"}
 
         if self.out_of_time():
             return {"runs": runs, "stop_reason": DEADLINE_REASON, "outcome": "stop"}
@@ -185,22 +236,22 @@ class Orchestrator:
                    "feedback": verification["feedback"]}
         if verification["verdict"] == "approve" and not only_bandit(finding):
             card = self.card(state, "ready", attempts + [attempt])
-            return {"runs": runs, "attempts": attempts + [attempt], "cards": state["cards"] + [card],
-                    "outcome": "done"}
+            return {"runs": runs, "attempts": attempts + [attempt], "cards": [card], "outcome": "done"}
         if verification["verdict"] == "retry":
             return self.after_failed_attempt(state, runs, attempt)
         card = self.card(state, "needs_you", attempts + [attempt])  # human, or approve without an attack test
-        return {"runs": runs, "attempts": attempts + [attempt], "cards": state["cards"] + [card], "outcome": "done"}
+        return {"runs": runs, "attempts": attempts + [attempt], "cards": [card], "outcome": "done"}
 
     def report(self, state):
         self.emit("report")
-        not_done = list(state["not_done"])
+        added = []  # only the new items: the reducer adds them to what scan or ask_user put there
         finding = state.get("finding")
         if finding and finding["id"] not in {card["id"] for card in state["cards"]}:
-            not_done.append(finding["id"])  # stopped in the middle of this finding
-        not_done += [f["id"] for f in state.get("queue", [])]
+            added.append(finding["id"])  # stopped in the middle of this finding
+        added += [f["id"] for f in state.get("queue", [])]
+        not_done = state["not_done"] + added
 
-        if state["findings_report"] is None:
+        if state.get("findings_report") is None:
             status = "error"
         elif state["stop_reason"] or not_done:
             status = "partial"
@@ -213,9 +264,18 @@ class Orchestrator:
                     for agent in (self.pen_tester, self.developer, self.tester)}
         final_report = reports.build_report(state["file_path"], state.get("sha256"), state["cards"], not_done,
                                             state["stop_reason"], status, requests, state["run_id"])
-        return {"final_report": final_report, "not_done": not_done}
+        return {"final_report": final_report, "not_done": added}
 
     # ---------- conditional edges: they only choose the next node ----------
+
+    def check_file(self, state):
+        """At the start: the file from the command line passes the same checks as an answer."""
+        return "no usable file" if file_problem(state["file_path"]) else "usable file"
+
+    def after_ask_user(self, state):
+        if state["stop_reason"]:
+            return "no answer, or no questions left"
+        return "not usable: ask again" if file_problem(state["file_path"]) else "usable file"
 
     def after_scan(self, state):
         return "none or error" if state["stop_reason"] or not state["queue"] else "real findings"
@@ -233,6 +293,19 @@ class Orchestrator:
 
     # ---------- helpers ----------
 
+    @staticmethod
+    def logged(name, node):
+        """The node, plus one node_log entry per run of it: {node, finding_id, summary}.
+        The entry is made from the node's own update, after the node returned, so it adds
+        nothing before an interrupt()."""
+        def run(state):
+            update = node(state)
+            finding = update.get("finding", state.get("finding"))
+            entry = {"node": name, "finding_id": finding["id"] if finding else None,
+                     "summary": summarize(name, update)}
+            return {**update, "node_log": [entry]}
+        return run
+
     def after_failed_attempt(self, state, runs, attempt):
         """Try again with the feedback, or give the finding to a human when no attempts are left."""
         attempts = state["attempts"] + [attempt]
@@ -241,7 +314,7 @@ class Orchestrator:
             return {"runs": runs, "attempts": attempts, "proposal": None, "outcome": "develop"}
         note = f"{MAX_ATTEMPTS} ניסיונות נכשלו." if limit == MAX_ATTEMPTS else "הניסיון היחיד נכשל."
         card = self.card(state, "needs_you", attempts, [note])
-        return {"runs": runs, "attempts": attempts, "cards": state["cards"] + [card], "outcome": "done"}
+        return {"runs": runs, "attempts": attempts, "cards": [card], "outcome": "done"}
 
     def card(self, state, status, attempts, notes=()):
         return reports.make_card(state["file_path"], state["finding"], status, state["attack_before"], attempts, notes)
@@ -279,6 +352,63 @@ class Orchestrator:
 
 def max_attempts(finding):
     return BANDIT_ONLY_ATTEMPTS if only_bandit(finding) else MAX_ATTEMPTS
+
+
+# ---------- the file to review: from the command line, or the human's answer ----------
+
+def file_problem(file_path):
+    """Why file_path cannot be reviewed, or None if it can. The command line path and every
+    answer to ask_user pass exactly these checks (the answer is untrusted input):
+    a non-empty string, inside the project, a .py file, and the file exists."""
+    if not isinstance(file_path, str) or not file_path.strip():
+        return "no file was given"
+    try:
+        path = resolve_in_project(file_path)
+        if path is None:
+            return "is outside the project"
+        if path.suffix.lower() != ".py":  # the same rule as the tools' contracts
+            return "is not a .py file"
+        if not path.is_file():
+            return "was not found in the project"
+    except (OSError, ValueError):  # for example a NUL character in the path
+        return "is not a valid path"
+    return None
+
+
+def file_question(file_path):
+    """The question ask_user asks. It only reads file_path: no side effect."""
+    problem = file_problem(file_path)
+    where = "No file was given." if problem == "no file was given" else f"{file_path[:100]!r} {problem}."
+    return f"{where} Which .py file inside the project should I review?"
+
+
+def stop_before_scan(file_path, questions, reason):
+    """ask_user's controlled end: no file to review, so nothing was scanned (report: error)."""
+    return {"file_path": file_path, "questions": questions, "stop_reason": reason,
+            "findings_report": None, "not_done": ["all findings"]}
+
+
+def question_of(state):
+    """The question of a run that stopped in ask_user, or None if the run is not waiting."""
+    waiting = state.get("__interrupt__")
+    return waiting[0].value["question"] if waiting else None
+
+
+def summarize(node, update):
+    """A short summary of one node run, for node_log."""
+    if update.get("stop_reason"):
+        return f"stop: {update['stop_reason']}"
+    if node == "ask_user":
+        return f"answer {update['questions']}: {update['file_path']}"
+    if node == "scan":
+        return f"{len(update['queue'])} real finding(s)"
+    if node == "next_finding":
+        return "none left" if update["finding"] is None else f"next: {update['finding']['id']}"
+    if update.get("cards"):
+        return f"card: {update['cards'][0]['status']}"
+    if node in ("develop", "verify"):
+        return {"verify": "proposed", "develop": "try again"}[update["outcome"]]
+    return f"report: {update['final_report']['status']}"
 
 
 def draw_mermaid(orchestrator):

@@ -13,9 +13,13 @@ same cards and the same report, and main.py apply works on either report:
     report
 
 Only the order of the steps is written here; nothing is copied from the team.
+
+There is no graph and no checkpointer here, so there is no interrupt: with no usable
+file the run ends as before (the agent's clarify, and an error report).
 """
 
 from orchestrator import Orchestrator
+from state import apply_update
 
 
 class SoloFlow(Orchestrator):
@@ -45,5 +49,6 @@ class SoloFlow(Orchestrator):
 
 
 def changed(state, update):
-    """Each step returns only the keys it changes, as in the graph."""
-    return {**state, **update}
+    """Each step returns only the keys it changes, as in the graph. The fields with a reducer
+    (cards, not_done, node_log) get the new items added, as LangGraph does (state.apply_update)."""
+    return apply_update(state, update)

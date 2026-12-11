@@ -44,6 +44,10 @@ RUN_DEADLINE_SECONDS = 300
 # The team run (main.py review) may take longer: up to 3 attempts per finding.
 REVIEW_DEADLINE_SECONDS = 600
 
+# When main.py review has no usable file, the graph asks the human (interrupt) at most this
+# many times in one run. After that the run ends in a controlled way, with an error report.
+MAX_QUESTIONS = 3
+
 # At most this many requests to a provider in one run (OpenRouter's free tier has about 50 a day).
 MAX_REQUESTS_PER_RUN = {"openrouter": 20}
 

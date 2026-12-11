@@ -70,13 +70,17 @@ config:
 ---
 graph TD;
 	__start__([<p>__start__</p>]):::first
+	ask_user(ask_user)
 	scan(scan)
 	next_finding(next_finding)
 	develop(develop)
 	verify(verify)
 	report(report)
 	__end__([<p>__end__</p>]):::last
-	__start__ --> scan;
+	__start__ -. &nbsp;no usable file&nbsp; .-> ask_user;
+	__start__ -. &nbsp;usable file&nbsp; .-> scan;
+	ask_user -. &nbsp;no answer, or no questions left&nbsp; .-> report;
+	ask_user -. &nbsp;usable file&nbsp; .-> scan;
 	develop -. &nbsp;skipped or no attempts left: needs_you&nbsp; .-> next_finding;
 	develop -. &nbsp;stop&nbsp; .-> report;
 	develop -. &nbsp;proposed&nbsp; .-> verify;
@@ -88,6 +92,7 @@ graph TD;
 	verify -. &nbsp;approve: ready, or needs_you&nbsp; .-> next_finding;
 	verify -. &nbsp;stop&nbsp; .-> report;
 	report --> __end__;
+	ask_user -. &nbsp;not usable: ask again&nbsp; .-> ask_user;
 	develop -. &nbsp;rejected, try again&nbsp; .-> develop;
 	classDef default fill:#f2f0ff,line-height:1.2
 	classDef first fill-opacity:0
@@ -96,11 +101,14 @@ graph TD;
 
 **ארבעה מושגים של LangGraph:**
 - **State:** מילון אחד שכל הריצה חולקת (`ReviewState`, ב־`state.py`). כל צומת קורא אותו ומחזיר רק את המפתחות שהוא משנה. לכל ריצה יש State חדש משלה (ראו סעיף 1ג).
+  ‏**Reducer** הוא פונקציה שאומרת ל־LangGraph איך לחבר ערך חדש לערך הקיים. לשלוש הרשימות שגדלות (`cards`, ‏`not_done`, ‏`node_log`) יש reducer ‏`operator.add`: צומת מחזיר רק את הפריטים החדשים (`{"cards": [card]}`), ו־LangGraph מוסיף אותם לסוף.
 - **Node (צומת):** צעד אחד בריצה, פונקציה רגילה. כל צומת מפעיל לכל היותר סוכן אחד.
 - **Edge (קשת):** "אחרי הצומת הזה, עבור לצומת ההוא", למשל `START → scan`.
 - **Conditional edge (קשת מותנית):** פונקציה קטנה שמסתכלת על ה־State ומחזירה לאן להמשיך. היא רק בוחרת, ולא משנה את ה־State.
 
 **מה כל צומת עושה:**
+- **`START`:** קשת מותנית בודקת את הקובץ (`file_problem`): מחרוזת לא ריקה, בתוך הפרויקט, ‏`.py`, וקיים. קובץ שמיש הולך ל־`scan`, ואחרת ל־`ask_user`.
+- **`ask_user`:** מידע חסר (שיעור 5). הצומת עוצר עם `interrupt({"question", "run_id"})` ומחכה לתשובה של אדם (ראו "מידע חסר" למטה).
 - **`scan`:** מריץ את pen_tester, שמריץ את שני הכלים ומאחד את הממצאים. ממצאי `real` נכנסים לתור.
 - **`next_finding`:** לוקח את הממצא הבא, ומריץ פעם אחת את טסט ה־attack של החוק שלו על עותק של המקור בלי שינוי. זו הראיה של "לפני". הצפי הוא שהטסט ייכשל, כלומר שההתקפה תצליח.
   לממצא של Bandit בלבד אין טסט attack, ולכן שום דבר לא רץ, וה"לפני" הוא `not_available`.
@@ -108,6 +116,37 @@ graph TD;
 - **`verify`:** tester בודק את ההצעה. ‏`approve` יוצר כרטיס `ready`. ‏`retry`, כשנשארו ניסיונות, מחזיר ל־`develop`. ‏`human`, או כשלא נשארו ניסיונות, יוצר כרטיס `needs_you`.
   לממצא רגיל יש 3 ניסיונות. לממצא של Bandit בלבד יש ניסיון אחד (`BANDIT_ONLY_ATTEMPTS`), והכרטיס שלו `needs_you` גם אחרי `approve`.
 - **`report`:** בונה את הדוח: הכרטיסים, מה שלא נעשה, ה־sha256 של המקור ומספר הבקשות לכל מודל.
+
+כל צומת עטוף ב־`logged` (‏`orchestrator.py`), שמוסיף ל־`node_log` רשומה אחת לכל הרצה של צומת: `{node, finding_id, summary}`, למשל `{"node": "scan", "finding_id": null, "summary": "3 real finding(s)"}`.
+זה ה־trace הקריא של הגרף. הרשומה נבנית מהעדכון שהצומת החזיר, אחרי שהוא סיים.
+
+**מידע חסר: `interrupt` ו־`resume`** (שלב M2-2):
+- **מתי:** אין קובץ, הנתיב לא נמצא בפרויקט או מחוץ לו, או שהוא לא `.py`. אותה בדיקה חלה על הנתיב משורת הפקודה ועל כל תשובה, כי התשובה היא קלט לא מהימן.
+- **מה עובר ל־`interrupt()`:** ‏`{"question": ..., "run_id": ...}`. השאלה כוללת את הסיבה, למשל `'samples/notes.txt' is not a .py file. Which .py file inside the project should I review?`.
+  ‏`review()` מחזיר אז State עם `__interrupt__`, ו־`graph.get_state(...).next` הוא `("ask_user",)`. אף כלי עוד לא רץ.
+- **אין תופעת לוואי לפני שורת ה־`interrupt`:** אחרי התשובה LangGraph מריץ את הצומת שוב מהשורה הראשונה. לכן לפני `interrupt()` הצומת רק קורא את ה־State ובונה את השאלה.
+  שורת ה־`--trace` (`emit`) ורשומת ה־`node_log` נוצרות רק אחרי שהתשובה חזרה. טסט בודק שהן מופיעות פעם אחת.
+- **‏`resume(run_id, answer)`:** ‏`graph.invoke(Command(resume=answer), run_config(run_id))` על אותו `thread_id`. ה־deadline של הריצה מתחיל מחדש (`Deadline.restart()`), כי הזמן שחיכינו לאדם לא נספר.
+- **מה קורה לתשובה:** היא נכנסת ל־`file_path`, ואז קשת מותנית בודקת אותה שוב: שמישה ← `scan`; לא שמישה ← `ask_user` שואל שוב; תשובה ריקה, או `MAX_QUESTIONS` (3) תשובות לא שמישות ← `report`.
+  בשני המקרים האחרונים הסיום מבוקר: `stop_reason` הוא `no file was given` או `no usable file after 3 answers`, ‏`not_done` הוא `["all findings"]`, והדוח `error`.
+- **‏`main.py review` בלי קובץ שמיש:** בטרמינל השאלה מודפסת ל־stderr, התשובה נקראת מ־stdin, והריצה ממשיכה עם `resume`.
+  כש־stdin הוא לא טרמינל, ה־JSON ‏`{"status": "needs_input", "run_id", "question", "message": "Run again with a file: main.py review <file.py>"}` מודפס, שום דבר לא נכתב, וקוד היציאה הוא 4.
+- **‏`--team single`** לא עובר כאן: אין לו גרף ואין לו checkpointer. בלי קובץ הוא מסתיים כמו קודם, ב־`clarify` של הסוכן ובדוח `error`.
+
+**הגבולות ותנאי הסיום של הגרף, במקום אחד:**
+
+<div dir="rtl">
+
+| גבול | איפה | מה קורה כשמגיעים אליו |
+|---|---|---|
+| ‏`max_steps` של כל סוכן (pen_tester 4, ‏developer 5, ‏tester 4, ‏solo 5) | הצומת `decide` ב־subgraph של הסוכן (סעיף 1ו) | הסוכן מסתיים ב־`budget_exhausted`, והצומת בגרף הצוות עוצר את הריצה או את הממצא עם `stop_reason` |
+| ‏`recursion_limit` של הסוכן, `2 * max_steps + 6` | ה־subgraph של הסוכן | לא מגיעים אליו: `max_steps` עוצר קודם (טסט) |
+| deadline של הריצה, 600 שניות (`REVIEW_DEADLINE_SECONDS`) | הצמתים `next_finding`, ‏`develop` ו־`verify`, וכל סוכן לפני כל צעד; מתחיל מחדש ב־`resume` | ‏`stop_reason` ‏`run deadline passed`, ומה שלא נעשה נכנס ל־`not_done` |
+| עד 3 ניסיונות לממצא, ניסיון אחד לממצא של Bandit בלבד | ‏`after_failed_attempt` | כרטיס `needs_you` |
+| עד 3 שאלות לאדם (`MAX_QUESTIONS`) | ‏`ask_user` | ‏`stop_reason` ‏`no usable file after 3 answers`, דוח `error` |
+| ‏`RECURSION_LIMIT = 100` הרצות צמתים בגרף הצוות | ‏`run_config` | גבול ביטחון של LangGraph. ריצה רגילה של 3 ממצאים צריכה בערך 25 |
+
+</div>
 
 הסוכנים לא יודעים שיש גרף צוות. הגרף רק קובע את הסדר, וכל הכללים נאכפים עדיין על ידי הסוכנים והאפליקציה.
 רק `orchestrator.py` ו־`agents/agent_graph.py` (הלולאה של כל סוכן, סעיף 1ו) מייבאים את LangGraph.
@@ -126,12 +165,16 @@ graph TD;
 - **מה נשמר בין ריצות:** רק הדוחות ב־`reports/<קובץ>-<זמן>-<run_id>.json` ו־`.md`, בשביל האדם ובשביל apply. אף מודל לא קורא אותם בחזרה.
   כל שורת trace של `review` מתחילה ב־`run_id`, וגם הדוח וה־`.md` מכילים אותו.
 
+**המלכודת של שיעור 5:** גם קלט ההתחלה עובר דרך ה־reducer. לכן `review()` נותן לשלוש הרשימות `[]`, וכל ריצה מקבלת `thread_id` חדש, כך ש־`[]` מתווסף לכלום.
+‏`resume()` שולח `Command(resume=...)` ולא קלט התחלה, ולכן גם הוא לא מכפיל אף רשימה. ‏`solo_flow.py` מחבר עדכונים בלי LangGraph, עם `apply_update` (‏`state.py`), שמחבר את אותן שלוש רשימות באותה דרך.
+
 **השדות של `ReviewState`** (לכל שדה יש docstring בקוד, וטסט בודק שאף שדה לא חסר לו):
 
 | שדה | מה הוא | מי כותב ומתי |
 |---|---|---|
 | `run_id` | מזהה הריצה | האפליקציה, בהתחלה. לא משתנה. |
-| `file_path` | הקובץ שנבדק | בהתחלה. לא משתנה. |
+| `file_path` | הקובץ שנבדק | בהתחלה. ‏`ask_user` מחליף אותו בתשובה של האדם, כשהוא חסר או לא שמיש. |
+| `questions` | כמה שאלות `ask_user` שאל בריצה (עד `MAX_QUESTIONS`) | ‏`ask_user`, אחרי כל תשובה. |
 | `sha256` | ה־hash של הקובץ המקורי | `scan`. ‏apply בודק אותו אחר כך. |
 | `findings_report` | הדוח של pen_tester, או None אם הריצה שלו נכשלה | `scan`, פעם אחת. |
 | `queue` | ממצאי `real` שעוד לא התחילו | `scan` ממלא, `next_finding` לוקח אחד אחד. |
@@ -140,8 +183,9 @@ graph TD;
 | `attempts` | הניסיונות על הממצא הנוכחי | `next_finding` מרוקן, `develop` ו־`verify` מוסיפים. |
 | `proposal` | ההצעה האחרונה של developer, שמחכה ל־verify | `develop`. מתנקה ב־retry. |
 | `outcome` | מה ש־develop או verify החליטו | רק הקשתות המותנות קוראות אותו. |
-| `cards` | כרטיס לכל ממצא שהסתיים | `develop` ו־`verify`. |
-| `not_done` | ממצאים שלא הסתיימו | `scan` אם נכשל, `report` את השאר. |
+| `cards` | כרטיס לכל ממצא שהסתיים. reducer ‏`operator.add` | ‏`develop` ו־`verify`, כל אחד רק את הכרטיס החדש. |
+| `not_done` | ממצאים שלא הסתיימו. reducer ‏`operator.add` | ‏`scan` או `ask_user` אם הריצה לא יכולה להתחיל, ‏`report` את השאר. כל אחד רק את מה שהוא מוסיף. |
+| `node_log` | ה־trace הקריא של הגרף: `{node, finding_id, summary}` לכל הרצה של צומת. reducer ‏`operator.add` | כל צומת, רשומה אחת (דרך `logged`). |
 | `stop_reason` | למה הריצה נעצרה מוקדם, או None | כל צומת שעוצר. |
 | `runs` | ה־traces של כל ריצות הסוכנים בריצה הזו | `scan`, ‏`develop` ו־`verify`. |
 | `final_report` | הדוח לאדם | `report`, פעם אחת בסוף. |
@@ -408,10 +452,10 @@ flowchart LR
     main --> orchestrator & reports & apply_fixes & contracts
     main --> registry & mocks & trace_file & state
     main --> solo & solo_flow
-    solo_flow --> orchestrator
+    solo_flow --> orchestrator & state
     solo --> base_agent & pen_tester & developer & tester & state & config
 
-    orchestrator --> reports & registry & workspace & findings
+    orchestrator --> config & state & reports & registry & workspace & findings
     reports --> config & findings
     apply_fixes --> config & reports & registry & patch & verify & workspace
 
@@ -454,14 +498,14 @@ flowchart LR
 
 | קובץ | מה הוא עושה | בעלים |
 |---|---|---|
-| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
+| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` הקובץ אופציונלי: בלי קובץ שמיש הגרף שואל (‏`interrupt`), בטרמינל התשובה נקראת מ־stdin, ואחרת השאלה מודפסת וקוד היציאה הוא 4. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
 | `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
-| `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. | ⚙️ |
-| `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). | ⚙️ |
-| `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). | ⚙️ |
+| `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
+| `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
+| `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
 | `config.py` | כל ההגדרות: ספקים, מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
-| `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
-| `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. | ⚙️ |
+| `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
+| `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
 | `agents/base_agent.py` | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_final`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. | ⚙️ |
 | `agents/agent_graph.py` | לולאת הסוכן כ־subgraph של LangGraph (סעיף 1ו): ‏`AgentState` עם reducers, הצמתים `decide` ו־`execute`, חמשת צמתי הסיום, ה־route maps ‏`AFTER_DECIDE` ו־`AFTER_EXECUTE`, ‏`recursion_limit` וזיהוי חזרה (`done_calls`). | ⚙️ |
@@ -511,6 +555,7 @@ flowchart LR
 | `tests/tools/test_<tool>.py` | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
 | `tests/tools/test_mocks.py` | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
+| `tests/test_ask_user.py` | טסטים ל־M2-2: ה־reducers (כל צומת מחזיר רק את החדש, ‏`node_log` רשומה לכל הרצה, ‏`not_done` לא מוכפל), ‏`file_problem` (כולל `../../etc/passwd`, נתיב מוחלט מחוץ לפרויקט ותו NUL), ‏`interrupt` לפני כל כלי ובלי תופעות לוואי, ‏`resume` על אותו `thread_id`, תשובה ריקה, עד 3 שאלות, deadline חדש אחרי ההמתנה, שתי ריצות שמחכות ונגמרות בנפרד, ‏`main.py review` עם קוד 4 ובטרמינל, וה־Mermaid בסעיף 1א זהה לקוד. | 🧪 |
 | `tests/test_agent_graph.py` | טסטים ל־subgraph של הסוכן (M2-1): שקילות ללולאה של שיעור 4 בריצת הצוות על שלוש דוגמאות (ה־dict של המודל, ה־trace, הסטטוסים, התוצאות ו־`on_step`/`on_end`), כל סטטוס דרך צומת הסיום שלו, ‏`LLMError` אחרי ה־deadline ← `stop_budget`, ניסיון שנכשל עולה צעד, התקציב עוצר לפני `recursion_limit` (‏`max_steps` 1 ו־5), אין checkpoint של subgraph בגרף הצוות, וה־Mermaid בסעיף 1ו זהה לקוד. | 🧪 |
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
@@ -603,6 +648,7 @@ flowchart LR
 
 1. **התחלה.** שעון של 600 שניות. תקרה של 20 בקשות ל־OpenRouter. האפליקציה יוצרת `run_id` חדש, מאפסת את המונים של המודלים, והגרף רץ עם `thread_id = run_id`.
    כל העותקים של הריצה נוצרים ב־`.work/<run_id>/`, וכל שורת trace מתחילה ב־`run_id`.
+   אם הקובץ חסר או לא שמיש, הגרף עוצר קודם ב־`ask_user` ושואל, ומתחיל את `scan` רק עם תשובה שמישה (סעיף 1א).
 2. **`scan`.** pen_tester מסמן ממצאים, בדיוק כמו במעבר הבודד.
 3. **`next_finding`.** לכל ממצא `real`, טסט ה־attack רץ קודם על עותק של המקור, והצפי הוא שייכשל.
 4. **`develop` ו־`verify`.** developer מציע, ו־tester בודק על עותק חדש.
@@ -707,6 +753,9 @@ flowchart LR
   - ממצא של Bandit בלבד לא יכול להיות `ready`, גם אחרי `approve`, ולא מריצים לו טסט attack על המקור.
   - ה־feedback מגיע ל־developer רק כ־DATA.
   - כרטיס `ready` נוצר רק מ־`approve` שהאפליקציה קיבלה.
+  - **הקובץ נבדק לפני כל כלי:** הנתיב משורת הפקודה וכל תשובה ל־`ask_user` עוברים אותה בדיקה (`file_problem`): ‏`resolve_in_project`, ‏`.py` (אותו כלל כמו בחוזים של הכלים) וקובץ קיים.
+    ‏`../../etc/passwd` ונתיב מוחלט מחוץ לפרויקט נדחים, גם כשהקובץ קיים, ואף כלי לא רץ עליהם (טסט).
+  - לכל היותר 3 שאלות לאדם בריצה (`MAX_QUESTIONS`), ואחר כך סיום מבוקר.
 - **apply (רק אדם מריץ):**
   - לפני שהדוח נקרא, `main.py` בודק את החוזה של apply: דוח `.json`, ומזהי כרטיסים בצורה `F1`, כל אחד פעם אחת, לכל היותר 50. אחרת סירוב עם קוד 3.
   - רק כרטיסי `ready`.
@@ -731,9 +780,11 @@ flowchart LR
 - **כרטיסי `ready` אושרו כל אחד לבד.** רק apply בודק את השינויים שנבחרו יחד, ושינויים חופפים לא יכולים להיות מוחלים יחד.
 - **apply כותב את הקובץ בלי commit ובלי גיבוי.** את המצב הקודם מחזירים עם git.
 - **ה־feedback הוא DATA רק ברמת ה־prompt.** האפליקציה לא יכולה להבטיח שה־developer מתעלם מהוראות שהוכנסו ל־feedback. מה שהיא כן מבטיחה הוא שכל הצעה עוברת את אותה בדיקה.
-- **אין המשך לריצה שנעצרה.** ה־checkpointer הוא `InMemorySaver`, שנמחק כשהתהליך נגמר, ו־`main.py` יוצר `run_id` חדש בכל הרצה. לכן `review` שנעצר מתחיל מההתחלה.
-  ה־checkpointer משמש לבידוד בין ריצות, לא לשמירה לטווח ארוך.
-- **‏`clarify` עדיין מסיים את ריצת הסוכן.** ל־subgraph של הסוכן אין checkpointer, ולכן הוא לא יכול לעצור באמצע ולהמשיך. עצירה עם `interrupt` והמשך אחרי תשובה יגיעו לגרף הצוות בשלב M2-2.
+- **‏resume עובד רק באותו תהליך.** ה־checkpointer הוא `InMemorySaver`, שנמחק כשהתהליך נגמר. ריצה שעצרה ב־`ask_user` אפשר להמשיך רק בתוך אותו תהליך (בטרמינל, או בקוד שקורא ל־`resume`).
+  כש־`main.py review` יוצא עם קוד 4, הריצה אבודה, וצריך להריץ שוב עם קובץ. לכן ההודעה לא מציעה להמשיך לפי `run_id`. ‏`main.py` גם יוצר `run_id` חדש בכל הרצה.
+  ה־checkpointer משמש לבידוד בין ריצות ולעצירה באמצע ריצה, לא לשמירה לטווח ארוך.
+- **‏`clarify` של סוכן עדיין מסיים את ריצת הסוכן.** ל־subgraph של הסוכן אין checkpointer, ולכן הוא לא עוצר באמצע. רק גרף הצוות עוצר עם `interrupt`, וזה קורה רק כשחסר קובץ שמיש.
+  ‏`--team single` לא עוצר בכלל: בלי קובץ הוא מסתיים בדוח `error`.
 - **‏`check_final` של developer כותב לתוך ה־dict.** הוא שומר שם את `checked_diff`, ו־`finish` קורא אותו אחר כך. לכן `decide` שומר את ה־dict הזה ב־`task` לפני `finish`.
   זה קשר נסתר בין שתי מתודות, שעבר מהלולאה הישנה כמו שהוא.
 - **ה־`run_id` קצר.** ‏8 תווי hex הם כ־4 מיליארד ערכים. התנגשות כמעט בלתי אפשרית בפרויקט הזה, אבל האפליקציה לא בודקת אותה.
