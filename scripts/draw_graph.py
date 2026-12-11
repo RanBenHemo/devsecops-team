@@ -34,6 +34,12 @@ def team_graph():
     return orchestrator.graph.get_graph()
 
 
+def agent_graph():
+    """The drawable subgraph of one agent's loop (agents/agent_graph.py). Every agent has the
+    same subgraph; only its model and its rules differ. Built with a scripted model."""
+    return PenTester(ScriptedPenTesterModel()).graph.graph.get_graph()
+
+
 def draw_graph(path=GRAPH_PNG):
     """Draw the graph as a PNG and save it at path. Returns the path. Raises if drawing fails."""
     png = team_graph().draw_mermaid_png()
