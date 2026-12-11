@@ -40,11 +40,13 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 |---|---|---|
 | `src/tools.py` | ‏`tools/`, ובעיקר `tools/contracts.py` | החוזים של כל הכלים (pydantic, ‏`extra="forbid"`) וה־allowlist לכל סוכן. ה־registry (‏`tools/registry.py`) בודק כל קריאה ומריץ אותה עם timeout וניסיונות חוזרים. הכלים עצמם בקבצים נפרדים |
 | `src/state.py` | `state.py` | ‏`ReviewState`: ה־State של ריצת `review` אחת |
-| `src/agent.py` | ‏`agents/base_agent.py` ו־`orchestrator.py` | ‏`base_agent.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) וכל הסטטוסים. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
+| `src/agent.py` | ‏`agents/base_agent.py`, ‏`agents/agent_graph.py` ו־`orchestrator.py` | ‏`agent_graph.py`: לולאת הסוכן (החלטה, בדיקה, הרצה, תצפית) כ־subgraph של LangGraph, וכל הסטטוסים. ‏`base_agent.py` מריץ אותה. ‏`orchestrator.py`: הגרף של LangGraph שמחבר את שלושת הסוכנים |
 
 </div>
 
 עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`experiments/` (ההשוואות) ו־`colab/` (המחברת).
+
+‏`lesson4_loop/`: לולאת ה־`while` של שיעור 4, כפי שהייתה לפני אבן דרך 2, נשמרה כאן להשוואה בלבד. האפליקציה לא משתמשת בה, והטסטים בודקים שה־subgraph נותן בדיוק אותן ריצות.
 
 ## הרצה ב־Google Colab
 
