@@ -507,7 +507,7 @@ flowchart LR
 | `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
-| `agents/base_agent.py` | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_final`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. | ⚙️ |
+| `agents/base_agent.py` | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_final`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. ‏`ended_in()` כותב את הטקסט של ריצה שלא הסתיימה (`pen_tester: budget_exhausted`), עם ה־result בסוגריים רק כשיש כזה; ‏`orchestrator.py` ו־`developer.py` משתמשים בו. | ⚙️ |
 | `agents/agent_graph.py` | לולאת הסוכן כ־subgraph של LangGraph (סעיף 1ו): ‏`AgentState` עם reducers, הצמתים `decide` ו־`execute`, חמשת צמתי הסיום, ה־route maps ‏`AFTER_DECIDE` ו־`AFTER_EXECUTE`, ‏`recursion_limit` וזיהוי חזרה (`done_calls`). | ⚙️ |
 | `lesson4_loop/__init__.py` | הופך את `lesson4_loop/` לחבילה, כדי שהטסטים יוכלו לייבא את הלולאה הישנה. | ⚙️ |
 | `lesson4_loop/base_agent_loop.py` | לולאת ה־`while` של שיעור 4, כפי שהייתה ב־`base_agent.py` לפני M2-1, בלי שינוי (חוץ מהערה בראש הקובץ). להשוואה בלבד: האפליקציה לא משתמשת בה. | ⚙️ |
@@ -557,7 +557,9 @@ flowchart LR
 | `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
 | `tests/test_ask_user.py` | טסטים ל־M2-2: ה־reducers (כל צומת מחזיר רק את החדש, ‏`node_log` רשומה לכל הרצה, ‏`not_done` לא מוכפל), ‏`file_problem` (כולל `../../etc/passwd`, נתיב מוחלט מחוץ לפרויקט ותו NUL), ‏`interrupt` לפני כל כלי ובלי תופעות לוואי, ‏`resume` על אותו `thread_id`, תשובה ריקה, עד 3 שאלות, deadline חדש אחרי ההמתנה, שתי ריצות שמחכות ונגמרות בנפרד, ‏`main.py review` עם קוד 4 ובטרמינל, וה־Mermaid בסעיף 1א זהה לקוד. | 🧪 |
 | `tests/test_agent_graph.py` | טסטים ל־subgraph של הסוכן (M2-1): שקילות ללולאה של שיעור 4 בריצת הצוות על שלוש דוגמאות (ה־dict של המודל, ה־trace, הסטטוסים, התוצאות ו־`on_step`/`on_end`), כל סטטוס דרך צומת הסיום שלו, ‏`LLMError` אחרי ה־deadline ← `stop_budget`, ניסיון שנכשל עולה צעד, התקציב עוצר לפני `recursion_limit` (‏`max_steps` 1 ו־5), אין checkpoint של subgraph בגרף הצוות, וה־Mermaid בסעיף 1ו זהה לקוד. | 🧪 |
-| `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. | 🧪 |
+| `tests/test_paths.py` | ארבעת המסלולים של M2-3, עם המודל המדומה: הצלחה, מידע חסר (`interrupt` ואז `resume`), כשל זמני (ניסיון חוזר ואז הצלחה, וגם כל הניסיונות נכשלים) ומיצוי תקציב. גם עצירה והמשך עם שתי שיחות, ושה־traces ב־`docs/traces/path_*.json` זהים לריצה חדשה. | 🧪 |
+| `tests/test_milestone2_demo.py` | טסטים לדמואים של המחברת ב־`scripts/milestone2_demo.py` (כולל `paths_demo()`), ולציור ה־subgraph של הסוכן. | 🧪 |
+| `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. גם `ended_in()`: בלי "(None)" כשאין result. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
 | `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
 | `tests/test_solo.py` | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. | 🧪 |
@@ -587,7 +589,7 @@ flowchart LR
 | `pytest.ini` | מגדיר ש־pytest יריץ רק את `tests/` ויוכל לייבא מודולים משורש הפרויקט. | ⚙️ |
 | `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
 | `.env.example` | שמות המפתחות ושמות המודלים האופציונליים, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
-| `colab/devsecops_milestone2.ipynb` | המחברת היחידה בריפו (המחברת של אבן דרך 1 נשארת בתגית `milestone-1`): clone, התקנה, טסטים, שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, שתי שיחות עם `thread_id` שונה, מקום לארבעת המסלולים (אחרי M2-3), ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
+| `colab/devsecops_milestone2.ipynb` | המחברת היחידה בריפו (המחברת של אבן דרך 1 נשארת בתגית `milestone-1`): clone, התקנה, טסטים, שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, שתי שיחות עם `thread_id` שונה, ארבעת המסלולים מה־traces השמורים (`paths_demo()`: רצף הצמתים וסוף הריצה), ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
 | `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/` ו־`.claude/tmp/`. | ⚙️ |
 | `README.md` | הוראות התקנה והרצה בעברית, עם שני השמות, כפתור "Open in Colab", פקודת macOS/Linux ליד כל פקודת Windows, ומפה ממבנה ה־`src/` של דף הדרישות למבנה שלנו. | ⚙️ |
 | `CLAUDE.md` | מפנה ל־`AGENTS.md`. | ⚙️ |
@@ -602,13 +604,18 @@ flowchart LR
 | `docs/context_comparison.json` | תוצאות ההשוואה full מול reduced עם המודל האמיתי (סעיף 1ד), עם תווית `REAL-MODEL RUN`. | ⚙️ |
 | `docs/context_comparison_scripted.json` | אותה השוואה עם המודל המדומה: רק גדלים ושורות, `correct` הוא null. קובץ נפרד, כדי שאף פעם לא יתבלבל עם התוצאות האמיתיות. | ⚙️ |
 | `docs/traces/single_agent_run.json` | trace שמור של `review samples/login.py --team single --model scripted`. כל הצעדים של הסוכן `solo`, וטסט המבנה זהה לשני ה־traces האחרים. | ⚙️ |
+| `docs/traces/path_*.json` | ארבעת המסלולים של אבן דרך 2 (‏`success`, ‏`missing_info`, ‏`transient`, ‏`budget`): לכל הרצה של צומת, השם שלו והשינויים ב־State. נוצרים עם `scripts/make_path_traces.py`, וטסט ב־`tests/test_paths.py` בודק שהם זהים לריצה חדשה. | ⚙️ |
 | `docs/team_vs_single.json` | ההשוואה בין הצוות לסוכן היחיד על login.py, עם המודל המדומה בלבד (סעיף 1ה), עם תווית `SCRIPTED`. | ⚙️ |
 | `experiments/team_vs_single.py` | מריץ את `review samples/login.py --model scripted` עם ובלי `--team single`, בתורות (`--runs N`, ברירת מחדל 3), וכותב את `docs/team_vs_single.json`. | ⚙️ |
 | `experiments/context_compare.py` | הניסוי של שלב M5: `--model scripted|llm`, ‏`--runs N`, ‏`--out PATH`. שואל את pen_tester על `context_far.py` בשני המצבים ורושם מה נשלח ומה ענה. | ⚙️ |
 | `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
-| `scripts/draw_graph.py` | ‏`team_graph()` (הגרף של הצוות, עם המודלים המדומים) ו־`draw_graph()`, שכותב את `docs/graph.png` עם `draw_mermaid_png()`. צריך רשת (mermaid.ink); אם הציור נכשל, מדפיס את טקסט ה־Mermaid ויוצא עם 1. | ⚙️ |
+| `scripts/make_path_traces.py` | כותב את ארבעת ה־traces של המסלולים, `docs/traces/path_*.json`, מ־`graph.stream(..., stream_mode="updates")` עם המודל המדומה. מזהים, hash וזמנים מוחלפים בערכים קבועים, ולכן הקבצים זהים בכל הרצה. | ⚙️ |
+| `scripts/milestone2_demo.py` | הדמואים של המחברת, עם המודל המדומה: ‏`review_demo()`, ‏`ask_user_demo()`, ‏`two_conversations_demo()` ו־`paths_demo()`, שקורא את ארבעת ה־traces השמורים ומדפיס לכל מסלול את רצף הצמתים ואת סוף הריצה. | ⚙️ |
+| `scripts/draw_graph.py` | ‏`team_graph()` (הגרף של הצוות, עם המודלים המדומים), ‏`agent_graph()` (ה־subgraph של הסוכן) ו־`draw_graph()`, שכותב את `docs/graph.png` עם `draw_mermaid_png()`. צריך רשת (mermaid.ink); אם הציור נכשל, מדפיס את טקסט ה־Mermaid ויוצא עם 1. | ⚙️ |
 | `docs/graph.png` | הגרף של הצוות כתמונה, שנוצר עם `scripts/draw_graph.py`. המחברת מציגה אותו כשאין רשת. | ⚙️ |
 | `docs/milestone1.md` | סיכום אבן דרך 1 (עד 2 עמודים): החלטת ההרצה, סכמת ה־State, השוואת ההקשר, צוות מול סוכן יחיד, שינויים, שיעורים, מגבלות ומי עשה מה. | ⚙️ |
+| `docs/milestone2.md` | דוח ההתקדמות של אבן דרך 2 (עמוד אחד): מה בוצע, ארבעת המסלולים, מה נשאר, סיכונים, מדד ההצלחה ומי עשה מה. | ⚙️ |
+| `docs/lesson4_comparison.md` | ההשוואה לשיעור 4: לולאת ה־`while` ב־`lesson4_loop/` מול ה־subgraph ב־`agents/agent_graph.py`. מה השתנה, מה נהיה פשוט יותר ומה נהיה קשה יותר. | ⚙️ |
 | `docs/ai_usage.md` | נספח השימוש ב־AI: כלי ה־AI בפיתוח (מתוך `git log`, יומן Claude Code והשיחות ב־claude.ai) והמודלים שהסוכנים משתמשים בהם. | ⚙️ |
 | `tests/test_draw_graph.py` | טסטים ל־`scripts/draw_graph.py` בלי רשת: כל הצמתים בגרף, ‏`draw_graph` שומר את ה־PNG שקיבל, ו־`main` מדפיס את טקסט ה־Mermaid כשהציור נכשל. | 🧪 |
 

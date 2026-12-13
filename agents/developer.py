@@ -8,7 +8,7 @@ makes the diff itself with make_diff, so a diff written by the model is never us
 """
 
 import config
-from agents.base_agent import BaseAgent
+from agents.base_agent import BaseAgent, ended_in
 from state import FixReport, PatchProposal
 from tools.registry import execute
 
@@ -34,7 +34,7 @@ class Developer(BaseAgent):
             runs.append({"finding_id": finding["id"], "status": run["status"], "trace": run["trace"]})
 
             if run["status"] != "final":
-                problems.append(f"{finding['id']}: {run['status']} ({run['result']})")
+                problems.append(ended_in(finding["id"], run))
                 continue
             if "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
                 report = FixReport(file_path, "input_error", proposals, run["result"]["error"])

@@ -42,6 +42,22 @@ def test_two_conversations_demo_keeps_the_runs_apart(capsys):
     assert "A still waits before: ('ask_user',)" in out
 
 
+def test_paths_demo_prints_the_four_saved_paths(capsys):
+    results = milestone2_demo.paths_demo()
+    out = capsys.readouterr().out
+
+    assert list(results) == ["success", "missing_info", "transient", "budget"]
+    for path, (nodes, report) in results.items():
+        assert nodes[-1] == "report"
+        assert f"{path}: {' -> '.join(nodes)}" in out
+    assert results["missing_info"][0][:3] == ["__interrupt__", "ask_user", "scan"]
+    assert results["success"][1]["status"] == "complete"
+    assert results["budget"][0] == ["scan", "report"]
+    assert results["budget"][1]["status"] == "error"
+    assert results["budget"][1]["stop_reason"] == "pen_tester: budget_exhausted"
+    assert "(None)" not in out
+
+
 def test_the_agent_subgraph_drawing_has_every_node():
     text = draw_graph.agent_graph().draw_mermaid()
 

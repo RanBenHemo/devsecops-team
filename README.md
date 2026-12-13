@@ -13,6 +13,26 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/TOOLS.md` (חוזי הכלים), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
 
+מסמכי אבן דרך 2: `docs/milestone2.md` (דוח ההתקדמות), `docs/lesson4_comparison.md` (ההשוואה לשיעור 4), `docs/ai_usage.md` (נספח שימוש ב־AI).
+
+## איפה כל רכיב של אבן דרך 2
+
+הסעיפים בעמודה "במחברת" הם של `colab/devsecops_milestone2.ipynb` (הכפתור Open in Colab למעלה).
+
+<div dir="rtl">
+
+| # | הרכיב בדף הדרישות | איפה הוא | במחברת |
+|---|---|---|---|
+| 1 | ריפו מעודכן: ‏README, ‏Colab, גרסאות, בלי סודות | ‏`README.md`, ‏`requirements.txt`, ‏`.env.example`, ‏`colab/devsecops_milestone2.ipynb` | סעיפים 1–3 |
+| 2 | גרף LangGraph: ‏State עם reducers, צמתים, קשתות מותנות, לולאת מודל–כלים, תקציב, ציור | ‏`orchestrator.py`, ‏`state.py`, ‏`agents/agent_graph.py`, ‏`scripts/draw_graph.py`, ‏`docs/ARCHITECTURE.md` (סעיפים 1א ו־1ו) | סעיף 4 |
+| 3 | ארבעה מסלולים, טסט לכל מסלול | ‏`tests/test_paths.py` | סעיפים 3 ו־8 |
+| 4 | ‏traces ו־State שמור: עצירה והמשך, שתי שיחות | ‏`docs/traces/path_*.json`, ‏`scripts/make_path_traces.py`, ‏`scripts/milestone2_demo.py`, הטסט `test_stop_resume_and_two_conversations` ב־`tests/test_paths.py` | סעיפים 5–8 |
+| 5 | השוואה לשיעור 4 | ‏`docs/lesson4_comparison.md`, ‏`lesson4_loop/` | — |
+| 6 | דוח התקדמות | ‏`docs/milestone2.md` | — |
+| 7 | נספח AI | ‏`docs/ai_usage.md` | — |
+
+</div>
+
 ## איפה כל רכיב של אבן דרך 1
 
 המחברת `colab/devsecops_milestone1.ipynb` והסעיפים שלה בעמודה "במחברת" נמצאים בתג `milestone-1`. בענף `main` היא הוחלפה במחברת של אבן דרך 2.
