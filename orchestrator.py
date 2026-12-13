@@ -35,6 +35,7 @@ from langgraph.types import Command, interrupt
 
 import config
 import reports
+from agents.base_agent import ended_in
 from state import ReviewState, new_run_id
 from tools.findings import only_bandit
 from tools.registry import call_tool
@@ -167,7 +168,7 @@ class Orchestrator:
             elif run["status"] == "final":
                 reason = f"{self.pen_tester.name}: {run['result']['error']}"
             else:
-                reason = f"{self.pen_tester.name}: {run['status']} ({run['result']})"
+                reason = ended_in(self.pen_tester.name, run)
             return {"runs": runs, "sha256": sha256, "findings_report": None, "stop_reason": reason,
                     "not_done": ["all findings"]}
         real = [f for f in run["result"]["findings"] if f["verdict"] == "real"]

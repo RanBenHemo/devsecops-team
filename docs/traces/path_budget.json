@@ -21,7 +21,7 @@
         },
         "sha256": "<sha256>",
         "findings_report": null,
-        "stop_reason": "pen_tester: budget_exhausted (None)",
+        "stop_reason": "pen_tester: budget_exhausted",
         "not_done": [
           "all findings"
         ],
@@ -29,7 +29,7 @@
           {
             "node": "scan",
             "finding_id": null,
-            "summary": "stop: pen_tester: budget_exhausted (None)"
+            "summary": "stop: pen_tester: budget_exhausted"
           }
         ]
       }
@@ -45,7 +45,7 @@
           "not_done": [
             "all findings"
           ],
-          "stop_reason": "pen_tester: budget_exhausted (None)"
+          "stop_reason": "pen_tester: budget_exhausted"
         },
         "not_done": [],
         "node_log": [

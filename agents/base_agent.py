@@ -23,6 +23,14 @@ from agents.agent_graph import DEADLINE_RESULT, AgentGraph, call_signature  # no
 from tools.registry import execute
 
 
+def ended_in(name, run):
+    """Short text for a run that did not finish: "<name>: <status>", plus the run's
+    result in brackets only when there is one (a budget stop has no result)."""
+    if run["result"] is None:
+        return f"{name}: {run['status']}"
+    return f"{name}: {run['status']} ({run['result']})"
+
+
 class BaseAgent:
     def __init__(self, name, model, max_steps=config.MAX_STEPS, project_root=config.PROJECT_ROOT):
         self.name = name

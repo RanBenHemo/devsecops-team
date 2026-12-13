@@ -1,6 +1,6 @@
 import pytest
 
-from agents.base_agent import BaseAgent
+from agents.base_agent import BaseAgent, ended_in
 from agents.pen_tester import PenTester
 from models.base import DecisionModel
 from models.scripted import ScriptedPenTesterModel
@@ -120,3 +120,15 @@ def test_max_steps_must_be_a_positive_int(max_steps):
 
     with pytest.raises(ValueError):
         agent.review("samples/login.py")
+
+
+def test_ended_in_has_no_brackets_when_there_is_no_result():
+    run = {"status": "budget_exhausted", "result": None}
+
+    assert ended_in("pen_tester", run) == "pen_tester: budget_exhausted"
+
+
+def test_ended_in_keeps_the_result_in_brackets():
+    run = {"status": "clarify", "result": "Which file?"}
+
+    assert ended_in("F1", run) == "F1: clarify (Which file?)"

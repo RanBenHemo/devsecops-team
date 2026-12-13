@@ -6,12 +6,14 @@ calls these functions, so all the code stays in .py files.
     review_demo()             one review run, with its node_log (the readable trace of the graph)
     ask_user_demo()           no file -> interrupt -> resume on the same thread_id -> complete
     two_conversations_demo()  two thread_ids: one waits for an answer while the other ends
+    paths_demo()              the four paths from the saved traces in docs/traces/path_*.json
 
 Run from the project root:
     .venv\\Scripts\\python.exe scripts/milestone2_demo.py      (Windows)
     python scripts/milestone2_demo.py                          (macOS / Linux / Colab)
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -29,6 +31,7 @@ from orchestrator import Orchestrator, question_of, run_config  # noqa: E402
 from state import new_run_id  # noqa: E402
 
 ANSWER = "samples/login.py"
+PATHS = ("success", "missing_info", "transient", "budget")  # the files docs/traces/path_<name>.json
 
 
 def scripted_team():
@@ -112,9 +115,25 @@ def two_conversations_demo():
     return state_a, state_b
 
 
+def paths_demo(folder=ROOT / "docs" / "traces"):
+    """The four paths, read from the saved traces (written by scripts/make_path_traces.py from
+    graph.stream). For each path: the node sequence and how the run ended.
+    Returns {path: (nodes, final_report)}."""
+    results = {}
+    for path in PATHS:
+        trace = json.loads((Path(folder) / f"path_{path}.json").read_text(encoding="utf-8"))
+        nodes = [step["node"] for step in trace["steps"]]
+        report = trace["steps"][-1]["changed"]["final_report"]
+        cards = ", ".join(f"{card['id']} {card['status']}" for card in report["cards"]) or "none"
+        print(f"{path}: {' -> '.join(nodes)}")
+        print(f"  end: report {report['status']} | cards: {cards} | stop_reason: {report['stop_reason'] or '-'}")
+        results[path] = (nodes, report)
+    return results
+
+
 def main():
     for title, demo in (("review with node_log", review_demo), ("ask_user: interrupt and resume", ask_user_demo),
-                        ("two conversations", two_conversations_demo)):
+                        ("two conversations", two_conversations_demo), ("the four paths", paths_demo)):
         print(f"=== {title} ===")
         demo()
         print()
