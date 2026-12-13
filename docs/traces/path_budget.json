@@ -1,0 +1,61 @@
+{
+  "label": "SCRIPTED: no model was asked",
+  "path": "budget",
+  "steps": [
+    {
+      "node": "scan",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            }
+          ],
+          "developer": [],
+          "tester": []
+        },
+        "sha256": "<sha256>",
+        "findings_report": null,
+        "stop_reason": "pen_tester: budget_exhausted (None)",
+        "not_done": [
+          "all findings"
+        ],
+        "node_log": [
+          {
+            "node": "scan",
+            "finding_id": null,
+            "summary": "stop: pen_tester: budget_exhausted (None)"
+          }
+        ]
+      }
+    },
+    {
+      "node": "report",
+      "changed": {
+        "final_report": {
+          "run_id": "<run_id>",
+          "file": "samples/login.py",
+          "status": "error",
+          "cards": [],
+          "not_done": [
+            "all findings"
+          ],
+          "stop_reason": "pen_tester: budget_exhausted (None)"
+        },
+        "not_done": [],
+        "node_log": [
+          {
+            "node": "report",
+            "finding_id": null,
+            "summary": "report: error"
+          }
+        ]
+      }
+    }
+  ]
+}

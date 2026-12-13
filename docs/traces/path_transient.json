@@ -1,0 +1,447 @@
+{
+  "label": "SCRIPTED: no model was asked",
+  "path": "transient",
+  "steps": [
+    {
+      "node": "scan",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "timeout",
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 4,
+              "action": "final"
+            }
+          ],
+          "developer": [],
+          "tester": []
+        },
+        "sha256": "<sha256>",
+        "findings_report": {
+          "status": "findings",
+          "findings": 3,
+          "error": null
+        },
+        "queue": [
+          "F1",
+          "F2",
+          "F3"
+        ],
+        "node_log": [
+          {
+            "node": "scan",
+            "finding_id": null,
+            "summary": "3 real finding(s)"
+          }
+        ]
+      }
+    },
+    {
+      "node": "next_finding",
+      "changed": {
+        "finding": {
+          "id": "F1",
+          "rule": "hardcoded_secret",
+          "line": 5
+        },
+        "queue": [
+          "F2",
+          "F3"
+        ],
+        "attempts": [],
+        "proposal": null,
+        "attack_before": "failed",
+        "node_log": [
+          {
+            "node": "next_finding",
+            "finding_id": "F1",
+            "summary": "next: F1"
+          }
+        ]
+      }
+    },
+    {
+      "node": "develop",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "timeout",
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 4,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            }
+          ],
+          "tester": []
+        },
+        "proposal": {
+          "finding_id": "F1",
+          "status": "proposed"
+        },
+        "outcome": "verify",
+        "node_log": [
+          {
+            "node": "develop",
+            "finding_id": "F1",
+            "summary": "proposed"
+          }
+        ]
+      }
+    },
+    {
+      "node": "verify",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "timeout",
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 4,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            }
+          ],
+          "tester": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "number": 1,
+            "proposal": "proposed",
+            "verdict": "approve"
+          }
+        ],
+        "cards": [
+          {
+            "id": "F1",
+            "status": "ready",
+            "rule": "hardcoded_secret"
+          }
+        ],
+        "outcome": "done",
+        "node_log": [
+          {
+            "node": "verify",
+            "finding_id": "F1",
+            "summary": "card: ready"
+          }
+        ]
+      }
+    },
+    {
+      "node": "next_finding",
+      "changed": {
+        "finding": {
+          "id": "F2",
+          "rule": "sql_concat",
+          "line": 10
+        },
+        "queue": [
+          "F3"
+        ],
+        "attempts": [],
+        "proposal": null,
+        "attack_before": "failed",
+        "node_log": [
+          {
+            "node": "next_finding",
+            "finding_id": "F2",
+            "summary": "next: F2"
+          }
+        ]
+      }
+    },
+    {
+      "node": "develop",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "timeout",
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 4,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 1
+            }
+          ],
+          "tester": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "number": 1,
+            "proposal": "skipped",
+            "verdict": null
+          }
+        ],
+        "cards": [
+          {
+            "id": "F2",
+            "status": "needs_you",
+            "rule": "sql_concat"
+          }
+        ],
+        "outcome": "done",
+        "node_log": [
+          {
+            "node": "develop",
+            "finding_id": "F2",
+            "summary": "card: needs_you"
+          }
+        ]
+      }
+    },
+    {
+      "node": "next_finding",
+      "changed": {
+        "finding": {
+          "id": "F3",
+          "rule": "shell_injection",
+          "line": 18
+        },
+        "queue": [],
+        "attempts": [],
+        "proposal": null,
+        "attack_before": "failed",
+        "node_log": [
+          {
+            "node": "next_finding",
+            "finding_id": "F3",
+            "summary": "next: F3"
+          }
+        ]
+      }
+    },
+    {
+      "node": "develop",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "timeout",
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 4,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 1
+            },
+            {
+              "finding_id": "F3",
+              "attempt": 1,
+              "status": "final",
+              "steps": 1
+            }
+          ],
+          "tester": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            }
+          ]
+        },
+        "attempts": [
+          {
+            "number": 1,
+            "proposal": "skipped",
+            "verdict": null
+          }
+        ],
+        "cards": [
+          {
+            "id": "F3",
+            "status": "needs_you",
+            "rule": "shell_injection"
+          }
+        ],
+        "outcome": "done",
+        "node_log": [
+          {
+            "node": "develop",
+            "finding_id": "F3",
+            "summary": "card: needs_you"
+          }
+        ]
+      }
+    },
+    {
+      "node": "next_finding",
+      "changed": {
+        "finding": null,
+        "node_log": [
+          {
+            "node": "next_finding",
+            "finding_id": null,
+            "summary": "none left"
+          }
+        ]
+      }
+    },
+    {
+      "node": "report",
+      "changed": {
+        "final_report": {
+          "run_id": "<run_id>",
+          "file": "samples/login.py",
+          "status": "complete",
+          "cards": [
+            {
+              "id": "F2",
+              "status": "needs_you"
+            },
+            {
+              "id": "F3",
+              "status": "needs_you"
+            },
+            {
+              "id": "F1",
+              "status": "ready"
+            }
+          ],
+          "not_done": [],
+          "stop_reason": null
+        },
+        "not_done": [],
+        "node_log": [
+          {
+            "node": "report",
+            "finding_id": null,
+            "summary": "report: complete"
+          }
+        ]
+      }
+    }
+  ]
+}
