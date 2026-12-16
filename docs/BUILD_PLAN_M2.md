@@ -4,7 +4,7 @@ Ran Ben Hemo, Chen Kadosh · written 11.12.2026 · due **Wednesday 16.12.2026, e
 
 Read `AGENTS.md` first; every rule there still holds (branch per step, tests before every
 commit, learning mode, no secrets, Hebrew docs, Colab on Linux with Python 3.12 and 3.13).
-Milestone 1 was submitted as tag `milestone-1` (commit `44fd8b1`) and got 100.
+Milestone 1 was submitted as tag `milestone-1` (commit `44fd8b1`).
 **Do not move or delete the tag `milestone-1`.**
 
 ## 1. What milestone 2 grades (from the lecturer's sheet)
