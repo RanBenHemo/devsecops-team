@@ -136,7 +136,7 @@ comes from a real run or from a scripted/mock run.
 
 ## 3. The approved proposal — do not break it
 
-**The lecturer's decision (15.11.2026, grade 95): approved, start building.** He
+**The lecturer's decision (15.11.2026): approved, start building.** He
 praised the three reasons for three agents and the plan to compare with one agent,
 approval decided only from tool results, work on a copy only with a human running
 `apply`, and the expected result by line and CWE. He recommended: the scope is the

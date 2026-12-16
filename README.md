@@ -93,7 +93,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 הקוד נבדק עם Python 3.13 על Windows, וצריך לרוץ גם על Linux (Colab) עם Python 3.12 ו־3.13.
 בכל מקום למטה יש פקודה ל־Windows ופקודה ל־macOS/Linux (הפקודות זהות בשתי המערכות). ב־Colab אין צורך בסביבה וירטואלית: כותבים `!python` במקום `.venv/bin/python`.
-על macOS לא הרצנו בעצמנו, אבל הקוד לא משתמש בשום דבר שקיים רק ב־Windows.
+חן הריץ את הטסטים גם על macOS (13.12.2026).
 
 הגרסאות המדויקות (החבילות מתוך `requirements.txt`):
 
