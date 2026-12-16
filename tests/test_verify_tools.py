@@ -172,7 +172,9 @@ ALLOWED = {"PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "SAMPLE_UND
            "PYTEST_DISABLE_PLUGIN_AUTOLOAD",
            # On Linux, Python itself sets these in the child when the locale is plain C (locale coercion).
            # They hold a locale name, never a secret, and the parent does not pass them.
-           "LC_CTYPE", "LC_ALL"}
+           "LC_CTYPE", "LC_ALL",
+           # On macOS, the system adds this to every process: a text encoding id, never a secret.
+           "__CF_USER_TEXT_ENCODING"}
 
 
 def test_environment_is_only_the_allowlist():
