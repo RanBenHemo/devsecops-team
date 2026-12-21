@@ -132,7 +132,7 @@ def test_fix_prints_both_reports(capsys):
 
     assert output["findings_report"]["status"] == "findings"
     assert output["fix_report"]["status"] == "fixes"
-    assert [p["status"] for p in output["fix_report"]["proposals"]] == ["proposed", "skipped", "skipped"]
+    assert [p["status"] for p in output["fix_report"]["proposals"]] == ["proposed", "proposed", "proposed"]
 
 
 def test_fix_does_not_change_the_original_file(capsys):
@@ -252,8 +252,9 @@ def test_verify_implies_fix_and_approves_a_good_fix(capsys, work_dir):
 
     assert code == 1
     assert output["fix_report"]["status"] == "fixes"
-    [verification] = output["verification_report"]["verifications"]
-    assert (verification["finding_id"], verification["verdict"]) == ("F1", "approve")
+    verifications = output["verification_report"]["verifications"]
+    assert [(v["finding_id"], v["verdict"]) for v in verifications] == [
+        ("F1", "approve"), ("F2", "approve"), ("F3", "approve")]
     assert file_hash(login) == before
     assert list(work_dir.iterdir()) == []  # the run folder was removed
 
@@ -261,8 +262,10 @@ def test_verify_implies_fix_and_approves_a_good_fix(capsys, work_dir):
 def test_keep_work_keeps_the_run_folder(capsys, work_dir):
     main(["samples/login.py", "--verify", "--keep-work"])
 
-    [folder] = work_dir.iterdir()
-    assert folder.name.startswith("run-") and (folder / "login.py").is_file()
+    folders = list(work_dir.iterdir())
+    assert len(folders) == 3  # one copy for each of the three proposals
+    for folder in folders:
+        assert folder.name.startswith("run-") and (folder / "login.py").is_file()
 
 
 def test_verify_trace_has_three_agents(capsys, work_dir):
@@ -270,7 +273,7 @@ def test_verify_trace_has_three_agents(capsys, work_dir):
     trace = final_trace(capsys.readouterr().err)
 
     assert set(trace) == {"pen_tester", "developer", "tester"}
-    assert [run["finding_id"] for run in trace["tester"]] == ["F1"]
+    assert [run["finding_id"] for run in trace["tester"]] == ["F1", "F2", "F3"]
 
 
 def fake_tester_tool(name):
@@ -328,8 +331,11 @@ def test_trace_prints_each_step_live_in_order(capsys, work_dir):
     assert steps == [
         ("pen_tester", None, 1), ("pen_tester", None, 2), ("pen_tester", None, 3),
         ("developer", "F1", 1), ("developer", "F1", 2), ("developer", "F1", 3),
-        ("developer", "F2", 1), ("developer", "F3", 1),
+        ("developer", "F2", 1), ("developer", "F2", 2), ("developer", "F2", 3),
+        ("developer", "F3", 1), ("developer", "F3", 2), ("developer", "F3", 3),
         ("tester", "F1", 1), ("tester", "F1", 2), ("tester", "F1", 3),
+        ("tester", "F2", 1), ("tester", "F2", 2), ("tester", "F2", 3),
+        ("tester", "F3", 1), ("tester", "F3", 2), ("tester", "F3", 3),
     ]
     assert "observation" in live_steps(err)[0]  # a tool step is printed with its result
     assert final_trace(err)["tester"][0]["finding_id"] == "F1"
@@ -348,5 +354,5 @@ def test_live_steps_are_printed_before_the_next_step_starts(capsys, monkeypatch,
     monkeypatch.setattr(ScriptedTesterModel, "decide", decide)
     main(["samples/login.py", "--verify", "--trace"])
 
-    # Before the tester's first step, all 8 earlier steps were already printed; then one more each step.
-    assert seen == [8, 1, 1]
+    # Before the tester's first step, all 12 earlier steps were already printed; then one more each step.
+    assert seen == [12, 1, 1, 1, 1, 1, 1, 1, 1]

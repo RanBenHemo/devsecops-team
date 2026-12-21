@@ -275,7 +275,7 @@
               "finding_id": "F2",
               "attempt": 1,
               "status": "final",
-              "steps": 1
+              "steps": 3
             }
           ],
           "tester": [
@@ -288,26 +288,97 @@
             }
           ]
         },
+        "proposal": {
+          "finding_id": "F2",
+          "status": "proposed"
+        },
+        "outcome": "verify",
+        "node_log": [
+          {
+            "node": "develop",
+            "finding_id": "F2",
+            "summary": "proposed"
+          }
+        ]
+      }
+    },
+    {
+      "node": "verify",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 3,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            }
+          ],
+          "tester": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            }
+          ]
+        },
         "attempts": [
           {
             "number": 1,
-            "proposal": "skipped",
-            "verdict": null
+            "proposal": "proposed",
+            "verdict": "approve"
           }
         ],
         "cards": [
           {
             "id": "F2",
-            "status": "needs_you",
+            "status": "ready",
             "rule": "sql_concat"
           }
         ],
         "outcome": "done",
         "node_log": [
           {
-            "node": "develop",
+            "node": "verify",
             "finding_id": "F2",
-            "summary": "card: needs_you"
+            "summary": "card: ready"
           }
         ]
       }
@@ -370,18 +441,109 @@
               "finding_id": "F2",
               "attempt": 1,
               "status": "final",
-              "steps": 1
+              "steps": 3
             },
             {
               "finding_id": "F3",
               "attempt": 1,
               "status": "final",
-              "steps": 1
+              "steps": 3
             }
           ],
           "tester": [
             {
               "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            }
+          ]
+        },
+        "proposal": {
+          "finding_id": "F3",
+          "status": "proposed"
+        },
+        "outcome": "verify",
+        "node_log": [
+          {
+            "node": "develop",
+            "finding_id": "F3",
+            "summary": "proposed"
+          }
+        ]
+      }
+    },
+    {
+      "node": "verify",
+      "changed": {
+        "runs": {
+          "pen_tester": [
+            {
+              "step": 1,
+              "tool": "analyze_code",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 2,
+              "tool": "run_bandit",
+              "attempts": [
+                "ok"
+              ],
+              "decision": "executed"
+            },
+            {
+              "step": 3,
+              "action": "final"
+            }
+          ],
+          "developer": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            },
+            {
+              "finding_id": "F3",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3
+            }
+          ],
+          "tester": [
+            {
+              "finding_id": "F1",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            },
+            {
+              "finding_id": "F2",
+              "attempt": 1,
+              "status": "final",
+              "steps": 3,
+              "copy_id": "<copy_id>"
+            },
+            {
+              "finding_id": "F3",
               "attempt": 1,
               "status": "final",
               "steps": 3,
@@ -392,23 +554,23 @@
         "attempts": [
           {
             "number": 1,
-            "proposal": "skipped",
-            "verdict": null
+            "proposal": "proposed",
+            "verdict": "approve"
           }
         ],
         "cards": [
           {
             "id": "F3",
-            "status": "needs_you",
+            "status": "ready",
             "rule": "shell_injection"
           }
         ],
         "outcome": "done",
         "node_log": [
           {
-            "node": "develop",
+            "node": "verify",
             "finding_id": "F3",
-            "summary": "card: needs_you"
+            "summary": "card: ready"
           }
         ]
       }
@@ -435,15 +597,15 @@
           "status": "complete",
           "cards": [
             {
+              "id": "F1",
+              "status": "ready"
+            },
+            {
               "id": "F2",
-              "status": "needs_you"
+              "status": "ready"
             },
             {
               "id": "F3",
-              "status": "needs_you"
-            },
-            {
-              "id": "F1",
               "status": "ready"
             }
           ],

@@ -29,8 +29,12 @@ ROOT = config.PROJECT_ROOT
 LOGIN = ROOT / "samples" / "login.py"
 TRACE = ROOT / "docs" / "traces" / "single_agent_run.json"
 # The same three findings and card statuses as the team (samples/EXPECTED.md, scripted developer).
-EXPECTED_CARDS = [("F1", 5, "CWE-798", "ready"), ("F2", 10, "CWE-89", "needs_you"),
-                  ("F3", 18, "CWE-78", "needs_you")]
+EXPECTED_CARDS = [("F1", 5, "CWE-798", "ready"), ("F2", 10, "CWE-89", "ready"),
+                  ("F3", 18, "CWE-78", "ready")]
+# docs/team_vs_single.json is the milestone 1 record: it was made when the scripted developer
+# fixed only hardcoded_secret, and it is kept as it was.
+MILESTONE1_CARDS = [("F1", 5, "CWE-798", "ready"), ("F2", 10, "CWE-89", "needs_you"),
+                    ("F3", 18, "CWE-78", "needs_you")]
 FINDING = {"id": "F1", "cwe": "CWE-798", "rule": "hardcoded_secret", "line": 5, "evidence": "x",
            "verdict": "real", "reason": "rule match", "sources": [], "message": ""}
 APPLY = {"kind": "tool", "name": "apply", "args": {"report_path": "reports/x.json", "ids": ["F1"]}}
@@ -94,9 +98,10 @@ def test_one_agent_does_every_run():
 
     solo_review(on_end=lambda name, finding_id, status: ends.append((name, finding_id, status)))
 
-    # scan, fix F1, check F1, then F2 and F3 are skipped by the scripted developer.
+    # scan, then fix and check each of F1, F2 and F3.
     assert ends == [("solo", None, "final"), ("solo", "F1", "final"), ("solo", "F1", "final"),
-                    ("solo", "F2", "final"), ("solo", "F3", "final")]
+                    ("solo", "F2", "final"), ("solo", "F2", "final"),
+                    ("solo", "F3", "final"), ("solo", "F3", "final")]
 
 
 def test_main_review_team_single(capsys):
@@ -123,7 +128,7 @@ def test_the_saved_comparison_is_scripted_and_both_setups_agree():
     team, single = data["results"]["team"], data["results"]["single"]
 
     assert data["model"] == "scripted" and data["note"].startswith("SCRIPTED")
-    assert sorted((c, team["cards"][c]) for c in team["cards"]) == [(c, s) for c, _, _, s in EXPECTED_CARDS]
+    assert sorted((c, team["cards"][c]) for c in team["cards"]) == [(c, s) for c, _, _, s in MILESTONE1_CARDS]
     for key in ("findings", "cards", "report_status", "agent_runs", "agent_steps", "tool_calls"):
         assert team[key] == single[key], key
     assert team["agents"] == ["developer", "pen_tester", "tester"] and single["agents"] == ["solo"]

@@ -153,7 +153,8 @@ def test_the_trace_has_every_part_of_a_tool_step(capsys, tmp_path):
         assert {"agent", "step", "tool", "args", "attempts", "decision", "latency_ms", "result"} <= set(line)
         assert all({"attempt", "latency_ms"} <= set(a) for a in line["attempts"])
     ends = [line for line in trace["lines"] if line["kind"] == "end"]
-    assert [line["agent"] for line in ends] == ["pen_tester", "developer", "tester", "developer", "developer"]
+    assert [line["agent"] for line in ends] == ["pen_tester", "developer", "tester", "developer", "tester",
+                                                "developer", "tester"]
     assert {line["status"] for line in ends} == {"final"}
     assert trace["lines"][-1]["kind"] == "report"
 
