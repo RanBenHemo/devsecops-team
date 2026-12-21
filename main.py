@@ -9,7 +9,8 @@ Usage:
         answer is read from stdin (at most config.MAX_QUESTIONS questions); otherwise
         the question is printed and the exit code is 4.
         --team single runs the same steps with ONE agent (agents/solo.py, solo_flow.py),
-        the baseline for the comparison. It has only a scripted model for now.
+        the baseline for the comparison. With --model llm its one model and one prompt
+        are models/llm_solo.py (SOLO_PROVIDER and SOLO_MODEL in .env, default Groq).
         --trace-out writes the run's trace as JSON (trace_file.py).
         --simulate-transient is a MOCK for the demo: the tool fails with a
         temporary error on its first n attempts (tools/mocks.py).
@@ -42,6 +43,7 @@ from deadline import Deadline
 from orchestrator import Orchestrator, question_of
 from models.llm_developer import LLMDeveloperModel
 from models.llm_pen_tester import LLMPenTesterModel
+from models.llm_solo import LLMSoloModel
 from models.llm_tester import LLMTesterModel
 from models.scripted import ScriptedDeveloperModel, ScriptedPenTesterModel, ScriptedSoloModel, ScriptedTesterModel
 from reports import write_report
@@ -89,7 +91,7 @@ def review_command(argv):
                         help="path to a .py file inside the project (if missing or not usable, the team asks for one)")
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
     parser.add_argument("--team", choices=("team", "single"), default="team",
-                        help="team = three agents (default); single = one agent does all the work (scripted only)")
+                        help="team = three agents (default); single = one agent and one model do all the work")
     parser.add_argument("--keep-work", action="store_true", help="keep the run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
     add_context_flag(parser)
@@ -98,9 +100,13 @@ def review_command(argv):
                         help="MOCK, for the demo only: TOOL fails with a temporary error (timeout) "
                              "on its first N attempts, then the real tool runs")
     args = parser.parse_args(argv)
-    if args.team == "single" and args.model != "scripted":
-        print("error: --team single has only a scripted model for now; use --model scripted", file=sys.stderr)
-        return 2
+    solo_model = None
+    if args.team == "single":
+        try:
+            solo_model = LLMSoloModel(context_mode=args.context) if args.model == "llm" else ScriptedSoloModel()
+        except ValueError as error:  # an unknown SOLO_PROVIDER, before any request
+            print(f"error: {error}", file=sys.stderr)
+            return 2
     models = MODELS[args.model]
     deadline = Deadline(config.REVIEW_DEADLINE_SECONDS)
     remove_stale_copies()
@@ -129,7 +135,7 @@ def review_command(argv):
         return agent
 
     if args.team == "single":
-        orchestrator = SoloFlow(prepare(SoloAgent(ScriptedSoloModel())), deadline, args.keep_work, on_event=on_event)
+        orchestrator = SoloFlow(prepare(SoloAgent(solo_model)), deadline, args.keep_work, on_event=on_event)
     else:
         orchestrator = Orchestrator(prepare(PenTester(pen_tester_model(args))),
                                     prepare(Developer(models["developer"]())),

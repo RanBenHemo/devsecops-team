@@ -145,6 +145,10 @@ each 10–30 lines, one intended weakness or one intended false positive:
 
 - **Tuesday, a quota probe:** the user runs one real team run over the 6 existing samples
   and records the requests per case for each provider. The Wednesday plan is sized from it.
+  Next to the team run on `samples/login.py`, the user also runs one real single-agent run
+  (`review samples/login.py --team single --model llm`). All its requests go to Groq, with no
+  wait between them, so a 429 shows up in the probe and not during the evaluation. If it
+  does, we add a Groq value to `MIN_REQUEST_INTERVAL` before Wednesday (no interval for now).
 - The user (not Claude Code) runs the real evaluation for both teams, at least 2 runs each,
   starting Wednesday and over two days if the quota needs it. Keys stay in `.env` / Colab Secrets.
 - `docs/EVALUATION.md` (Hebrew), **only from the result files**: the totals table team vs

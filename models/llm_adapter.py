@@ -139,9 +139,13 @@ def choose_answer(content, reasoning):
 
 
 class LLMClient:
-    def __init__(self, provider, transport=None, timeout=config.HTTP_TIMEOUT, sleep=None, clock=None):
+    def __init__(self, provider, transport=None, timeout=config.HTTP_TIMEOUT, sleep=None, clock=None,
+                 model_env=None):
         self.provider = provider
         self.spec = config.PROVIDERS[provider]
+        # The variable that may name another model. The single agent passes SOLO_MODEL, so the
+        # model of a team agent (GROQ_MODEL, ...) never changes the single agent's model.
+        self.model_env = model_env or self.spec["model_env"]
         self.transport = transport or urllib_transport
         self.timeout = timeout
         # sleep and clock can be replaced, so tests never really wait.
@@ -159,7 +163,7 @@ class LLMClient:
 
     @property
     def model(self):
-        return os.environ.get(self.spec["model_env"]) or DEFAULT_MODELS[self.provider]
+        return os.environ.get(self.model_env) or DEFAULT_MODELS[self.provider]
 
     def chat(self, messages):
         """Send the messages and return the answer text."""

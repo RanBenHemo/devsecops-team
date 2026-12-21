@@ -290,7 +290,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ### סוכן יחיד (`--team single`)
 
 אותו pipeline עם סוכן אחד, מודל אחד ולולאה אחת, בלי גרף: baseline להשוואה וגרסת גיבוי (המלצת המרצה).
-אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות. בינתיים יש לו רק מודל מדומה:
+אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות.
 
 ```
 # Windows
@@ -298,6 +298,17 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 # macOS / Linux
 .venv/bin/python main.py review samples/login.py --team single --model scripted
+```
+
+עם מודל אמיתי (`--model llm`), הסוכן היחיד משתמש במודל אחד וב־prompt אחד לכל השלבים (`models/llm_solo.py`).
+ברירת המחדל היא Groq עם `openai/gpt-oss-120b`, ולכן צריך `GROQ_API_KEY`. אפשר להחליף ב־`.env` עם `SOLO_PROVIDER` (‏`groq`, ‏`gemini` או `openrouter`) ו־`SOLO_MODEL`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model llm
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --team single --model llm
 ```
 
 ההשוואה בין הצוות לסוכן היחיד על login.py (מודל מדומה, 3 ריצות לכל אחד) נכתבת ל־`docs/team_vs_single.json`:

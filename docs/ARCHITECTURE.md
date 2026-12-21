@@ -281,8 +281,12 @@ flowchart TD
 - **בלי גרף.** `solo_flow.py` הוא לולאת Python פשוטה, שקוראת לאותן מתודות של הצמתים ב־`orchestrator.py` (`scan`, ‏`next_finding`, ‏`develop`, ‏`verify`, ‏`report`).
   כך אותה מגבלת ניסיונות, אותם כרטיסים ואותו דוח, בלי להעתיק קוד.
 - **allowlist:** ל־`solo` מותרים ששת הכלים של הסוכנים, ולא apply.
-- **מודל:** בינתיים רק מדומה (`ScriptedSoloModel` ב־`models/scripted.py`), שמעביר כל צעד למודל המדומה של השלב.
-  `--team single --model llm` מסורב עם קוד יציאה 2, לפני כל בקשה.
+- **מודל מדומה** (`--model scripted`): ‏`ScriptedSoloModel` ב־`models/scripted.py`, שמעביר כל צעד למודל המדומה של השלב.
+- **מודל אמיתי** (`--model llm`, שלב 23): ‏`LLMSoloModel` ב־`models/llm_solo.py`. מודל אחד ו־prompt אחד, עם חלק קצר לכל שלב (`SCAN`, ‏`FIX`, ‏`VERIFY`).
+  - **השלב נבחר על ידי האפליקציה**, עם `phase`, ולא על ידי המודל. השורה הראשונה של המשימה אומרת אותו, למשל `Phase: FIX. Follow only the FIX section of your instructions.`.
+  - **אחרי השורה הזו באה בדיוק המשימה של הסוכן של אותו שלב בצוות.** הפונקציות `scan_messages`, ‏`fix_messages` ו־`verify_messages` בונות אותה גם לצוות וגם לסוכן היחיד. ‏`tests/test_team_messages.py` בודק שההודעות של הצוות לא השתנו, תו בתו.
+  - **הספק:** ‏`SOLO_PROVIDER` ב־`.env`, וכשהוא ריק זה Groq (`config.SOLO_PROVIDER`). המודל: ‏`SOLO_MODEL`, וכשהוא ריק זה ברירת המחדל של הספק, ב־Groq ‏`openai/gpt-oss-120b`, החזק מבין שלושת המודלים שלנו. ‏`GROQ_MODEL` של pen_tester לא משנה את המודל של הסוכן היחיד. ספק לא מוכר מסורב עם קוד יציאה 2, לפני כל בקשה.
+  - **ריצה חדשה לכל שלב, כמו בצוות.** כך ההשוואה משנה משתנה אחד בלבד: מודל כללי אחד ו־prompt אחד לכל התפקידים, מול שלושה סוכנים ממוקדים עם שלושה ספקים. סדר הצעדים, האכיפה, הניסיונות והכלים זהים.
 - **ההשוואה** (`experiments/team_vs_single.py` ← `docs/team_vs_single.json`): שתי ההגדרות על `login.py` עם המודל המדומה,
   שלוש ריצות לכל אחת, בתורות. נספרים הממצאים, סטטוס הכרטיסים, ריצות הסוכנים, הצעדים, הקריאות לכלים והזמן.
   המודל המדומה מחליט אותו דבר בשתי ההגדרות, ולכן זו השוואה של המבנה והעלות, לא של שיקול דעת.
@@ -432,6 +436,7 @@ flowchart LR
         llm_pen["llm_pen_tester.py"]
         llm_dev["llm_developer.py"]
         llm_tst["llm_tester.py"]
+        llm_solo["llm_solo.py"]
         scripted["scripted.py"]
     end
 
@@ -450,7 +455,7 @@ flowchart LR
     end
 
     main --> config & deadline & pen_tester & developer & tester
-    main --> llm_pen & llm_dev & llm_tst & scripted & workspace
+    main --> llm_pen & llm_dev & llm_tst & llm_solo & scripted & workspace
     main --> orchestrator & reports & apply_fixes & contracts
     main --> registry & mocks & trace_file & state
     main --> solo & solo_flow
@@ -469,6 +474,7 @@ flowchart LR
 
     llm_pen & llm_dev & llm_tst --> llm_adapter & llm_common & config
     llm_pen --> workspace
+    llm_solo --> llm_pen & llm_dev & llm_tst & llm_adapter & llm_common & state & config
     llm_common --> mbase & config
     scripted --> mbase & verify & findings & state
     llm_adapter --> config
@@ -505,7 +511,7 @@ flowchart LR
 | `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
 | `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
 | `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
-| `config.py` | כל ההגדרות: ספקים, מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
+| `config.py` | כל ההגדרות: ספקים, הספק של הסוכן היחיד (`SOLO_PROVIDER`), מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
 | `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
 | `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
@@ -519,11 +525,12 @@ flowchart LR
 | `agents/solo.py` | הסוכן היחיד: יורש משלושת הסוכנים, ובכל ריצה מפעיל את הבדיקות של השלב (`scan`, ‏`fix`, ‏`verify`). | ⚙️ |
 | `models/__init__.py` | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
 | `models/base.py` | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
-| `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. | ⚙️ |
-| `models/llm_common.py` | קוד משותף לשלושת מודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
-| `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). | 🔴 |
-| `models/llm_developer.py` | ה־prompt של developer והמודל שמדבר עם Gemini. | 🔵 |
-| `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. | 🟢 |
+| `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. ‏`model_env` קובע איזה משתנה בוחר את המודל (הסוכן היחיד: `SOLO_MODEL`). | ⚙️ |
+| `models/llm_common.py` | קוד משותף למודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
+| `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). ההודעות נבנות ב־`scan_messages`, שגם הסוכן היחיד משתמש בה. | 🔴 |
+| `models/llm_developer.py` | ה־prompt של developer והמודל שמדבר עם Gemini. ההודעות נבנות ב־`fix_messages`, שגם הסוכן היחיד משתמש בה. | 🔵 |
+| `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. ההודעות נבנות ב־`verify_messages`, שגם הסוכן היחיד משתמש בה. | 🟢 |
+| `models/llm_solo.py` | המודל האמיתי של הסוכן היחיד: prompt אחד עם חלק לכל שלב (`SCAN`, ‏`FIX`, ‏`VERIFY`), השלב נבחר עם `phase`, והמשימה נבנית בפונקציות של הצוות. הספק מ־`SOLO_PROVIDER` והמודל מ־`SOLO_MODEL` (סעיף 1ה). | ⚙️ |
 | `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. ה־developer המדומה מתקן צורות פשוטות של שלושת החוקים (משתנה סביבה, פרמטר `?`, רשימת מילים בלי shell) ומדלג על השאר עם הסיבה. | ⚙️ |
 | `tools/__init__.py` | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
 | `tools/registry.py` | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
@@ -564,7 +571,10 @@ flowchart LR
 | `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. גם `ended_in()`: בלי "(None)" כשאין result. | 🧪 |
 | `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
 | `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
-| `tests/test_solo.py` | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. | 🧪 |
+| `tests/test_solo.py` | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. עם `--model llm` ובלי מפתח, הריצה נעצרת בלי אף בקשה. | 🧪 |
+| `tests/test_llm_solo.py` | טסטים למודל האמיתי של הסוכן היחיד, עם לקוח מזויף: אותו prompt בכל שלב, שורת השלב ואחריה המשימה של הצוות, פענוח JSON, תשובה לא תקינה ← `invalid_action`, ברירת המחדל Groq עם `openai/gpt-oss-120b`, ‏`SOLO_PROVIDER` ו־`SOLO_MODEL`, וספק לא מוכר ← קוד 2. | 🧪 |
+| `tests/test_team_messages.py` | בודק שההודעות של שלושת מודלי הצוות לא השתנו, תו בתו, מול `tests/team_messages.json`, שנכתב מהקוד לפני שלב 23. | 🧪 |
+| `tests/team_messages.json` | ההודעות של שבעה מצבים קבועים (pen_tester, ‏developer, ‏tester), כפי שהקוד בנה אותן לפני שלב 23. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
@@ -590,7 +600,7 @@ flowchart LR
 | `tests/test_verify_tools.py` | טסטים לעותקים, ל־`rescan` (גם עם ממצאים של Bandit), ל־`run_behavior_tests`, לסביבה ול־timeout. בדיקת הסביבה מתירה גם `LC_CTYPE` ו־`LC_ALL`, ש־Python עצמו מוסיף על Linux. | 🧪 |
 | `pytest.ini` | מגדיר ש־pytest יריץ רק את `tests/` ויוכל לייבא מודולים משורש הפרויקט. | ⚙️ |
 | `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
-| `.env.example` | שמות המפתחות ושמות המודלים האופציונליים, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
+| `.env.example` | שמות המפתחות, שמות המודלים האופציונליים, ו־`SOLO_PROVIDER` ו־`SOLO_MODEL` של הסוכן היחיד, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
 | `colab/devsecops_milestone2.ipynb` | המחברת היחידה בריפו (המחברת של אבן דרך 1 נשארת בתגית `milestone-1`): clone, התקנה, טסטים, שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, שתי שיחות עם `thread_id` שונה, ארבעת המסלולים מה־traces השמורים (`paths_demo()`: רצף הצמתים וסוף הריצה), ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
 | `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/`, ‏`.claude/tmp/` ו־`.DS_Store`. | ⚙️ |
 | `.github/workflows/tests.yml` | ‏CI ב־GitHub Actions: ‏`pytest -q` על `ubuntu-latest` עם Python 3.12 ו־3.13, בכל push ובכל PR. מתקין רק את `requirements.txt`, ובלי מפתחות או secrets, כי כל הטסטים רצים עם המודלים המדומים. | ⚙️ |
@@ -676,6 +686,8 @@ flowchart LR
 ### סוכן יחיד
 
 הפקודה: `main.py review samples/login.py --team single --model scripted`
+
+עם `--model llm` הצעדים זהים, ו־`LLMSoloModel` מחליט בכל שלב (סעיף 1ה). התוצאה של מודל אמיתי לא מתוארת כאן, כי היא משתנה מריצה לריצה.
 
 1. **התחלה.** כמו בריצת הצוות: שעון של 600 שניות, `run_id` חדש ותיקיית ריצה ב־`.work/<run_id>/`.
 2. **`scan`.** ‏solo מריץ את `analyze_code` ואת `run_bandit`, ונותן verdict לכל ממצא, עם הבדיקות של pen_tester.
@@ -807,10 +819,10 @@ flowchart LR
 - **האיחוד מבוסס על שורה ו־CWE מדויקים.** אותה חולשה בשורה אחרת, או עם CWE אחר אצל כל כלי, נשארת שני ממצאים.
   גם המיפוי של Bandit ל־CWE גס: למשל `eval` מקבל CWE-78.
 - **Bandit מאט את הבדיקה.** כל הרצה לוקחת כשנייה, ו־`rescan` מריץ אותו פעמיים (על המקור ועל העותק).
-- **לסוכן היחיד יש רק מודל מדומה.** `--team single --model llm` מסורב. לכן ההשוואה בין הצוות לסוכן היחיד היא של מבנה ועלות בלבד, לא של שיקול הדעת של מודל.
-  ההשוואה האמיתית, עם מודל אמיתי, מתוכננת לאבן הדרך השנייה.
-- **"הקשר אחד" של הסוכן היחיד הוא סוכן אחד ומודל אחד, לא היסטוריה אחת שגדלה.** היום כל שלב (סריקה, כל תיקון, כל בדיקה) מתחיל בלי הצעדים הקודמים, כמו בצוות, והאפליקציה מעבירה לו את הממצא, הניסיונות וה־feedback.
-  היסטוריה אחת שגדלה לאורך כל הריצה מתוכננת יחד עם המודל האמיתי.
+- **ההשוואה השמורה בין הצוות לסוכן היחיד היא עדיין מדומה.** מאז שלב 23 יש לסוכן היחיד מודל אמיתי (`--team single --model llm`), אבל `docs/team_vs_single.json` הוא המדידה של אבן דרך 1, עם המודל המדומה: מבנה ועלות בלבד, לא שיקול הדעת של מודל.
+- **"הקשר אחד" של הסוכן היחיד הוא סוכן אחד, מודל אחד ו־prompt אחד, לא היסטוריה אחת שגדלה.** כל שלב (סריקה, כל תיקון, כל בדיקה) מתחיל בלי הצעדים הקודמים, כמו בצוות, והאפליקציה מעבירה לו את הממצא, הניסיונות וה־feedback.
+  ויתרנו על ההיסטוריה שגדלה, כדי שההשוואה תבודד משתנה אחד בלבד: מודל כללי אחד ו־prompt אחד לכל התפקידים, מול שלושה סוכנים ממוקדים עם שלושה ספקים. כל השאר זהה (סדר הגרף, האכיפה, הניסיונות והכלים), ולכן כל הבדל בתוצאות בא מהמשתנה הזה.
+- **כל הבקשות של הסוכן היחיד הולכות לספק אחד** (ברירת המחדל Groq), ואין המתנה בין בקשות ל־Groq (`MIN_REQUEST_INTERVAL`). מגבלת קצב של הספק יכולה לעצור ריצה, ואז הדוח מראה `http_error` עם 429.
 - **`solo_flow.py` מייבא את `orchestrator.py`,** ולכן LangGraph עדיין נטען בריצה של סוכן יחיד, אבל גרף לא נבנה ולא רץ. ב־trace, שורות הצעדים של הלולאה עדיין מסומנות `graph`.
 - **`closed` מבוסס על מיקום.** "ליד" פירושו עד 3 שורות מהשינוי או מהמקום החדש של הממצא.
 - **מגבלת הזמן לא עוצרת טסט שכבר רץ.** `run_behavior_tests` שכבר התחיל יכול להימשך עוד עד כ־60 שניות אחרי ה־deadline (2 × 30).
@@ -889,11 +901,10 @@ flowchart LR
 - **דוח אמון (trust report).** סיכום לאדם, עם רמת סיכון כללית ורשימת הממצאים לפי חומרה. לכל ממצא: הקובץ והשורה, הכלי שמצא אותו, ורמת ההוכחה מ־6f.
   המודל יכול לנמק ולסדר, אבל הוא לא יכול להסתיר ממצא שכלי מצא. ההחלטה אם להשתמש במאגר נשארת אצל האדם.
 
-### אבן הדרך השנייה: סוכן יחיד עם מודל אמיתי
+### השוואה אמיתית בין הצוות לסוכן היחיד
 
-- `--team single --model llm`: מתאם אחד לסוכן היחיד, עם prompt אחד לכל שלושת השלבים.
-- היסטוריה אחת שגדלה לאורך כל הריצה, במקום ריצה חדשה לכל שלב.
-- השוואה אמיתית בין הצוות לסוכן היחיד על אותם קבצים: נכונות, מספר בקשות וזמן, בכמה ריצות.
+- השוואה עם מודלים אמיתיים על אותם קבצים: נכונות, מספר בקשות וזמן, בכמה ריצות.
+  המודל האמיתי של הסוכן היחיד כבר קיים (סעיף 1ה). ההיסטוריה האחת שגדלה, שתוכננה כאן קודם, ירדה מהתוכנית (סעיף 6).
 
 ### שיפור אפשרי: קריאה רשמית לכלים (native tool calling)
 

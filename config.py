@@ -93,6 +93,10 @@ AGENT_PROVIDER = {
     "tester": "openrouter",
 }
 
+# The single agent's provider when SOLO_PROVIDER in .env is empty (SOLO_MODEL picks another model).
+# Groq's default model is the strongest of our three, so the single agent is not handicapped.
+SOLO_PROVIDER = "groq"
+
 
 def load_env(path):
     """Copy KEY=VALUE lines from a .env file into os.environ.
