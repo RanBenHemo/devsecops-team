@@ -164,9 +164,17 @@ each 10–30 lines, one intended weakness or one intended false positive:
 - **One team run per day.** One run over the 13 cases is expected to send about 39 requests to
   OpenRouter, out of about 50 per day. Failed requests count too, and the day is a UTC day.
   Requests sent earlier that day are not known to the runner: lower `--max-requests` by them.
-- **The single agent can run on the same day:** all its requests go to Groq (about 117 per
-  run), with no wait between them. If Groq answers 429, we add a Groq value to
-  `MIN_REQUEST_INTERVAL` and run again (no interval for now).
+- **The days:** the UTC day starts at 02:00 Israel time, so Tuesday 22.12 has a full
+  OpenRouter quota. Real run 1 is on Tuesday, run 2 on Wednesday, and Thursday is a spare day.
+- **The single agent: open, the user decides.** All its requests go to Groq, about 117 per run.
+  The plan was to run it on the same day as the team. But Groq's page (read 22.12.2026) gives
+  the Free plan 10 requests per minute and 100 per day for `openai/gpt-oss-120b`, for the whole
+  account, and the pen_tester needs about 39 of them for a team run. If the account has these
+  limits, a single-agent run does not fit in one day, and running it next to the team can also
+  stop the team with a 429.
+- **Groq's 8,000 tokens per minute** (Free plan): before run 1 the Groq client waits after every
+  request in proportion to its tokens (`TOKENS_PER_MINUTE`, 6,000). In a simulation this adds
+  about 5 to 7.5 minutes to a team run.
 - The user (not Claude Code) runs the real evaluation for both teams, at least 2 runs each,
   so on at least two days. Keys stay in `.env` / Colab Secrets.
 - `docs/EVALUATION.md` (Hebrew), **only from the result files**: the totals table team vs
@@ -235,9 +243,9 @@ Ran builds every step; Chen is not assigned a step. The contribution table must 
 |---|---|
 | Sun 20.12 | plan approved, step 21b (CI) |
 | Mon 21.12 | step 22, step 23 |
-| Tue 22.12 | step 24, step 25 |
-| Wed 23.12 | real eval run 1 (both teams; it is also the quota probe), step 26 |
-| Thu 24.12 | real eval run 2 (both teams), presentation prep, with Chen |
+| Tue 22.12 | step 24, step 25, real eval run 1 (it is also the quota probe) |
+| Wed 23.12 | real eval run 2, step 26 |
+| Thu 24.12 | presentation prep, with Chen; spare day for a run that was stopped |
 | Fri 25.12 | **presentation** |
 | after the grade | merge the chain into `main` in order; then steps 27, 28, 31 (29, 30 if time) |
 

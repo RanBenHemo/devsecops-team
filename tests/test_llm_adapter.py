@@ -265,6 +265,95 @@ def test_groq_has_no_gap(key):
     assert sleep.waits == []
 
 
+# ---------- tokens per minute (Groq's free plan: 8,000) ----------
+
+class MovingClock:
+    """A clock that moves only when a client sleeps or a request takes time."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def groq_client(clock, transport):
+    return LLMClient("groq", transport, sleep=clock.sleep, clock=clock)
+
+
+def usage_answer(tokens):
+    return json.dumps({"choices": [{"message": {"content": "hi"}}], "usage": {"total_tokens": tokens}})
+
+
+def test_groq_waits_in_proportion_to_the_tokens_it_used(key):
+    clock, sleep = MovingClock(), FakeSleep()
+    client = LLMClient("groq", SequenceTransport((200, usage_answer(1500), None), OK), sleep=sleep, clock=clock)
+
+    client.chat([])
+    clock.now += 4
+    client.chat([])
+
+    assert sleep.waits == [11]  # 1,500 tokens at 6,000 a minute are 15 seconds, 4 already passed
+
+
+def test_without_usage_the_tokens_are_estimated_from_the_characters(key):
+    clock, sleep = MovingClock(), FakeSleep()
+    client = LLMClient("groq", SequenceTransport(OK, OK), sleep=sleep, clock=clock)
+
+    client.chat([{"role": "user", "content": "x" * 2400}])
+    client.chat([])
+
+    assert sleep.waits == [6]  # 2,400 characters are about 600 tokens
+
+
+def test_reviews_in_a_row_stay_under_groqs_limits(key):
+    # The biggest scan of the evaluation (bandit_cases.py), again and again, with a NEW client for each
+    # review. Tokens: its characters / 4, and 600 more for the answer and the reasoning.
+    clock, sent = MovingClock(), []
+    sizes = [chars // 4 + 600 for chars in (3498, 3660, 5886)]
+
+    def transport(url, headers, body, timeout):
+        tokens = sizes[len(sent) % 3]
+        sent.append((clock.now, tokens))
+        clock.now += 1
+        return 200, usage_answer(tokens), None
+
+    for _ in range(10):
+        client = groq_client(clock, transport)
+        for _ in range(3):
+            client.chat([])
+
+    for start, _ in sent:
+        minute = [tokens for at, tokens in sent if start <= at < start + 60]
+        assert sum(minute) <= 8000 and len(minute) <= 10
+
+
+def test_after_a_429_both_retry_after_and_the_token_gap_are_kept(key):
+    clock, times = MovingClock(), []
+    answers = [(429, "", "10"), OK]
+
+    def transport(url, headers, body, timeout):
+        times.append(clock.now)
+        return answers.pop(0)
+
+    groq_client(clock, transport).chat([{"role": "user", "content": "x" * 6000}])
+
+    assert times[1] - times[0] == 15  # Retry-After says 10, but about 1,500 tokens need 15
+
+
+def test_groqs_token_gap_does_not_slow_another_provider(key, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", FAKE_KEY)
+    clock, sleep = MovingClock(), FakeSleep()
+    groq_client(clock, SequenceTransport((200, usage_answer(5000), None))).chat([])
+
+    LLMClient("gemini", SequenceTransport(OK), sleep=sleep, clock=clock).chat([])
+
+    assert sleep.waits == []
+
+
 def test_openrouter_url_and_default_model(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_KEY)
     monkeypatch.delenv("OPENROUTER_MODEL", raising=False)

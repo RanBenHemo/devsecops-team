@@ -86,6 +86,11 @@ PROVIDERS = {
 # Minimum seconds between two requests to the same provider (Gemini's free tier is easy to overload).
 MIN_REQUEST_INTERVAL = {"gemini": 4.0, "groq": 0.0, "openrouter": 3.0}
 
+# Tokens per minute we allow ourselves: after a request, the client waits in proportion to its tokens.
+# Groq's free plan allows 8,000 (and 10 requests) per minute for gpt-oss-120b, for the whole account.
+# 6,000 leaves room for the next request, whose size is not known yet.
+TOKENS_PER_MINUTE = {"groq": 6000}
+
 # Which provider each agent uses.
 AGENT_PROVIDER = {
     "pen_tester": "groq",

@@ -19,6 +19,7 @@ def no_real_waiting(monkeypatch):
     """Retries and the request gap never really sleep in tests."""
     monkeypatch.setattr(models.llm_adapter, "real_sleep", lambda seconds: None)
     monkeypatch.setattr(tools.registry, "sleep", lambda seconds: None)  # the waits between tool attempts
+    monkeypatch.setattr(models.llm_adapter, "token_gaps", {})  # shared by all clients, so each test starts clean
 
 
 @pytest.fixture(autouse=True)
