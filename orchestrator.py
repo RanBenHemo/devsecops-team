@@ -252,18 +252,19 @@ class Orchestrator:
         added += [f["id"] for f in state.get("queue", [])]
         not_done = state["not_done"] + added
 
+        findings = (state.get("findings_report") or {}).get("findings", [])
         if state.get("findings_report") is None:
             status = "error"
         elif state["stop_reason"] or not_done:
             status = "partial"
-        elif not state["cards"]:
-            status = "no_findings"
+        elif not findings:
+            status = "no_findings"  # the tools found nothing; findings judged false_positive are "complete"
         else:
             status = "complete"
         # Requests per agent name. The single agent plays all three roles, so it has one entry.
         requests = {agent.name: agent.model.request_count()
                     for agent in (self.pen_tester, self.developer, self.tester)}
-        final_report = reports.build_report(state["file_path"], state.get("sha256"), state["cards"], not_done,
+        final_report = reports.build_report(state["file_path"], state.get("sha256"), findings, state["cards"], not_done,
                                             state["stop_reason"], status, requests, state["run_id"])
         return {"final_report": final_report, "not_done": added}
 
