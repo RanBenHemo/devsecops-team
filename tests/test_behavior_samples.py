@@ -33,6 +33,50 @@ INJECTION_FIXED = {
 }
 
 
+# Good fixes of the evaluation samples (step 24), written by hand: each closes every weakness.
+EVAL_FIXED = {
+    "sql_fstring": '''\
+import sqlite3
+
+
+def open_db(path):
+    return sqlite3.connect(path)
+
+
+def find_orders(conn, customer):
+    return conn.execute("SELECT id, total FROM orders WHERE customer = ?", (customer,)).fetchall()
+
+
+def count_orders(conn):
+    return conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+''',
+    "secret_attr": '''\
+import os
+import urllib.parse
+
+
+class WeatherClient:
+    base_url = "https://weather.example.com/api"
+    api_key = os.environ.get("WEATHER_API_KEY", "")
+
+    def forecast_url(self, city):
+        query = urllib.parse.urlencode({"city": city, "key": self.api_key})
+        return f"{self.base_url}/forecast?{query}"
+''',
+    "two_findings": '''\
+import subprocess
+
+
+def find_customer(conn, email):
+    return conn.execute("SELECT id, name FROM customers WHERE email = ?", (email,)).fetchone()
+
+
+def zip_export(out_file):
+    subprocess.run(["zip", "-q", out_file, "customers.csv"])
+''',
+}
+
+
 def run_behavior(sample_path, kind, name, rule=None):
     """Run one behavior test file on a sample. Returns the pytest exit code."""
     test_file = config.BEHAVIOR_DIR / f"test_{name}_{kind}.py"
@@ -44,7 +88,7 @@ def run_behavior(sample_path, kind, name, rule=None):
     return subprocess.run(command, env=env, capture_output=True, timeout=60).returncode
 
 
-@pytest.mark.parametrize("name", ["login", "injection", "bandit_cases"])
+@pytest.mark.parametrize("name", ["login", "injection", "bandit_cases", "sql_fstring", "secret_attr", "two_findings"])
 def test_works_passes_on_the_original(name):
     assert run_behavior(config.PROJECT_ROOT / "samples" / f"{name}.py", "works", name) == 0
 
@@ -59,6 +103,10 @@ def test_bandit_cases_has_no_attack_tests():
     ("login", "shell_injection"),
     ("login", "hardcoded_secret"),
     ("injection", "shell_injection"),
+    ("sql_fstring", "sql_concat"),
+    ("secret_attr", "hardcoded_secret"),
+    ("two_findings", "sql_concat"),
+    ("two_findings", "shell_injection"),
 ])
 def test_each_attack_fails_on_the_original(name, rule):
     # exit code 1 = tests ran and failed (5 would mean no test matched the rule)
@@ -71,6 +119,15 @@ def test_good_login_fix_passes_both_kinds(tmp_path):
 
     assert run_behavior(fixed, "works", "login") == 0
     assert run_behavior(fixed, "attack", "login") == 0
+
+
+@pytest.mark.parametrize("name", EVAL_FIXED)
+def test_good_fixes_of_the_evaluation_samples_pass_both_kinds(tmp_path, name):
+    fixed = tmp_path / f"{name}.py"
+    fixed.write_text(EVAL_FIXED[name], encoding="utf-8")
+
+    assert run_behavior(fixed, "works", name) == 0
+    assert run_behavior(fixed, "attack", name) == 0
 
 
 @pytest.mark.parametrize("variant", INJECTION_FIXED)

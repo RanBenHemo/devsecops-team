@@ -131,6 +131,10 @@ each 10–30 lines, one intended weakness or one intended false positive:
   runs `review` on every case, in alternating order of teams, and writes
   `eval/results-<model>-<team>.json` with a header: date, model names,
   `REAL-MODEL RUN` or `SCRIPTED`.
+- First, the review report (`.json` and `.md`) gets every finding with its verdict and
+  reason, not only the cards, so the human also sees what the model marked
+  `false_positive` (today a `false_positive` finding is in no card and not in the report).
+  The runner reads the verdicts from the report, never from the trace.
 - Per case: matched or not (findings by line and CWE, verdicts and card statuses equal the
   expected), time, model requests, attempts, the stop reason.
 - Totals: **matched cases / total** (the success metric), TP, FN, TN, FP, TPR, FPR,

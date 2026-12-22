@@ -548,8 +548,17 @@ flowchart LR
 | `samples/injection.py` | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
 | `samples/clean.py` | קובץ דוגמה בלי חולשות. | 🧪 |
 | `samples/bandit_cases.py` | קובץ דוגמה עם חמש חולשות שרק Bandit מוצא: `eval`, ‏`pickle.loads`, ‏`yaml.load`, ‏md5 לסיסמאות ו־`verify=False`. | 🧪 |
-| `samples/context_far.py` | קובץ דוגמה לשלב M5: `shell=True` בשורה 24, אבל הפקודה תמיד קבוע (שורות 5–6, 39, 43), רחוק מה־context של הממצא. הצפוי: `false_positive`. | 🧪 |
-| `samples/notes.txt` | קובץ שאינו Python, לבדיקת השגיאה `unsupported_language`. | 🧪 |
+| `samples/context_far.py` | קובץ דוגמה לשלב M5: `shell=True` בשורה 24, אבל הפקודה תמיד קבוע (שורות 5–6, 39, 43), רחוק מה־context של הממצא. הצפוי: `false_positive`. הוא גם מקרה הערכה, שצפוי להיכשל במודל המדומה. | 🧪 |
+| `samples/notes.txt` | קובץ שאינו Python, לבדיקת השגיאה `unsupported_language`. ב־`review` הוא עוצר ב־`interrupt`, ולכן הוא לא מקרה הערכה. | 🧪 |
+| `samples/sql_fstring.py` | מקרה הערכה (שלב 24): ‏CWE-89 ב־f-string בתוך `execute()`, שורה 11. הצפוי: `real` וכרטיס `ready`. | 🧪 |
+| `samples/sql_safe_param.py` | מקרה הערכה: שאילתות עם `?` בלבד. הצפוי: אין ממצא. | 🧪 |
+| `samples/secret_attr.py` | מקרה הערכה: ‏CWE-798, מפתח בתכונה של מחלקה, שורה 8. הצפוי: `real` וכרטיס `ready`. | 🧪 |
+| `samples/secret_env.py` | מקרה הערכה: הסודות נקראים מ־`os.environ`. הצפוי: אין ממצא. | 🧪 |
+| `samples/shell_list_args.py` | מקרה הערכה: ‏`subprocess.run([...])` בלי shell. הצפוי: אין ממצא. | 🧪 |
+| `samples/shell_near_constant.py` | מקרה הערכה: ‏`cmd` קבוע בשורה 7, ‏`shell=True` בשורה 9. הצפוי: `false_positive` ואין כרטיס. נכשל במכוון במודל המדומה, שתמיד אומר `real`. | 🧪 |
+| `samples/two_findings.py` | מקרה הערכה: ‏CWE-89 בשורה 7 ו־CWE-78 בשורה 11. הצפוי: שניהם `real` ו־`ready`. | 🧪 |
+| `samples/syntax_error.py` | מקרה הערכה: קובץ שלא מתפרש (שורה 8). הצפוי: דוח `error` בלי ממצאים. | 🧪 |
+| `eval/cases.json` | 13 מקרי ההערכה, אחד לכל קובץ דוגמה (בלי `notes.txt`): ‏`file`, ‏`kind`, ‏`expected_status`, ‏`expected_findings` (שורה, CWE, verdict), ‏`expected_cards` (שורה, CWE, סטטוס) ו־`scripted_expected_to_fail`. כל תוצאה צפויה נבדקה בהרצה של הסורקים ושל `review` מדומה. | 🧪 |
 | `samples/EXPECTED.md` | הממצאים הצפויים לכל קובץ דוגמה. | 🧪 |
 | `samples/behavior/conftest.py` | טוען את הקוד הנבדק ומחליף כל דרך להריץ תהליך ב־recorder. | 🧪 |
 | `samples/behavior/behavior_helpers.py` | עזרים שבודקים אם פקודה שנרשמה עוברת דרך shell, ומה המילים שלה. | 🧪 |
@@ -558,6 +567,9 @@ flowchart LR
 | `samples/behavior/test_injection_works.py` | ההתנהגות הרגילה של injection.py. | 🧪 |
 | `samples/behavior/test_injection_attack.py` | ההתקפה על injection.py. | 🧪 |
 | `samples/behavior/test_bandit_cases_works.py` | ההתנהגות הרגילה של bandit_cases.py. אין לו קובץ attack. | 🧪 |
+| `samples/behavior/test_sql_fstring_works.py`, ‏`test_sql_fstring_attack.py` | ההתנהגות הרגילה של sql_fstring.py, וההתקפה `sql_concat` (קלט `x' OR '1'='1` מחזיר את כל ההזמנות). | 🧪 |
+| `samples/behavior/test_secret_attr_works.py`, ‏`test_secret_attr_attack.py` | ההתנהגות הרגילה של secret_attr.py (ה־URL של התחזית), וההתקפה `hardcoded_secret` (המפתח לא בקוד). | 🧪 |
+| `samples/behavior/test_two_findings_works.py`, ‏`test_two_findings_attack.py` | ההתנהגות הרגילה של two_findings.py, וההתקפות `sql_concat` ו־`shell_injection`, אחת לכל חוק. | 🧪 |
 | `tests/__init__.py`, ‏`tests/tools/__init__.py` | קבצים ריקים, כדי ש־pytest יבדיל בין `tests/test_run_bandit.py` ל־`tests/tools/test_run_bandit.py`, שיש להם אותו שם. | ⚙️ |
 | `tests/tools/conftest.py` | ה־fixtures של טסטי הכלים: `run_tool` (קורא לכלי דרך `registry.execute`, כמו סוכן) ו־`waits` (רושם את ההמתנות בין ניסיונות במקום לחכות). | 🧪 |
 | `tests/tools/helpers.py` | עזרים לטסטי הכלים: ארבעת סוגי הקלט השגוי, סוכן שאינו מורשה לכל כלי, ועותק מתוקן של login.py. | 🧪 |
@@ -576,7 +588,8 @@ flowchart LR
 | `tests/test_team_messages.py` | בודק שההודעות של שלושת מודלי הצוות לא השתנו, תו בתו, מול `tests/team_messages.json`, שנכתב מהקוד לפני שלב 23. | 🧪 |
 | `tests/team_messages.json` | ההודעות של שבעה מצבים קבועים (pen_tester, ‏developer, ‏tester), כפי שהקוד בנה אותן לפני שלב 23. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
-| `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב. בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
+| `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב, גם לשלושת קובצי ההערכה שצפוי להם `ready` (‏`sql_fstring`, ‏`secret_attr`, ‏`two_findings`). בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
+| `tests/test_eval_cases.py` | בודק את הצורה של `eval/cases.json`: לפחות 10 מקרים, קובץ קיים לכל מקרה ובלי `notes.txt`, שדות וערכים מוכרים, ‏`kind` שמתאים לתוצאות, כרטיס רק לממצא `real`, מקרה אמיתי לכל אחד משלושת ה־CWE ומקרה בטוח לכל אחד, ושרק מקרי ה־`false_positive` צפויים להיכשל במודל המדומה. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
 | `tests/test_deadline.py` | טסטים למגבלת הזמן של הריצה, עם שעון מזויף. | 🧪 |
 | `tests/test_developer.py` | טסטים לאכיפה של developer, ולתיקונים של ה־developer המדומה: שלושת החוקים ב־login.py, ‏injection.py בתוך המגבלות של developer, ‏f-string, והצורות שהוא מדלג עליהן. | 🧪 |
