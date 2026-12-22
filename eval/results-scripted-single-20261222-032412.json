@@ -1,0 +1,689 @@
+{
+  "note": "SCRIPTED: no model was asked. This checks the pipeline, not the judgment of a real model.",
+  "state": "COMPLETE",
+  "stopped_because": null,
+  "started": "2026-12-22T03:24:12+02:00",
+  "started_utc": "2026-12-22T01:24:12+00:00",
+  "model": "scripted",
+  "team": "single",
+  "model_names": {},
+  "cases_file": "cases.json",
+  "cases_sha256": "34419b100b7ce3dbf5f0292c4da593f9548fac3654fa9a34a7aefe2daefa0764",
+  "runs_requested": 1,
+  "runs": [
+    {
+      "run": 1,
+      "complete": true,
+      "totals": {
+        "cases_total": 13,
+        "cases_judged": 13,
+        "cases_matched": 11,
+        "matched_share": 0.846,
+        "target": "at least 12 of 13 cases (90%)",
+        "target_met": null,
+        "TP": 13,
+        "FN": 0,
+        "TN": 4,
+        "FP": 2,
+        "no_result": 0,
+        "TPR": 1.0,
+        "FPR": 0.333,
+        "score": 0.667,
+        "cards": 15,
+        "ready_share": 0.533,
+        "mean_attempts": 1.0,
+        "requests": {
+          "solo": 0
+        },
+        "seconds": 43.0,
+        "as_predicted": 13
+      },
+      "cases": [
+        {
+          "file": "samples/login.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 12.72,
+          "report_file": "reports/login-20261222-032438-af10fcea.json"
+        },
+        {
+          "file": "samples/injection.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 5.63,
+          "report_file": "reports/injection-20261222-032443-b76e75a4.json"
+        },
+        {
+          "file": "samples/bandit_cases.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.76,
+          "report_file": "reports/bandit_cases-20261222-032450-32a00e48.json"
+        },
+        {
+          "file": "samples/clean.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.77,
+          "report_file": "reports/clean-20261222-032451-c1a145cd.json"
+        },
+        {
+          "file": "samples/context_far.py",
+          "matched": false,
+          "differences": [
+            "missing finding: line 24 CWE-78 false_positive",
+            "unexpected finding: line 24 CWE-78 real",
+            "unexpected card: line 24 CWE-78 needs_you"
+          ],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.55,
+          "report_file": "reports/context_far-20261222-032453-4142e639.json"
+        },
+        {
+          "file": "samples/sql_fstring.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 6.12,
+          "report_file": "reports/sql_fstring-20261222-032459-e3b02b3c.json"
+        },
+        {
+          "file": "samples/sql_safe_param.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.6,
+          "report_file": "reports/sql_safe_param-20261222-032505-5347a158.json"
+        },
+        {
+          "file": "samples/secret_attr.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 4.78,
+          "report_file": "reports/secret_attr-20261222-032509-d2f92d48.json"
+        },
+        {
+          "file": "samples/secret_env.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.51,
+          "report_file": "reports/secret_env-20261222-032517-2252818f.json"
+        },
+        {
+          "file": "samples/shell_list_args.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.67,
+          "report_file": "reports/shell_list_args-20261222-032517-0ec56731.json"
+        },
+        {
+          "file": "samples/shell_near_constant.py",
+          "matched": false,
+          "differences": [
+            "missing finding: line 9 CWE-78 false_positive",
+            "unexpected finding: line 9 CWE-78 real",
+            "unexpected card: line 9 CWE-78 needs_you"
+          ],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.49,
+          "report_file": "reports/shell_near_constant-20261222-032519-147aaaa3.json"
+        },
+        {
+          "file": "samples/two_findings.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "rule match"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "rule match"
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 9.38,
+          "report_file": "reports/two_findings-20261222-032528-93e360eb.json"
+        },
+        {
+          "file": "samples/syntax_error.py",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "error",
+            "stop_reason": "syntax_error",
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "error",
+            "stop_reason": "solo: syntax_error"
+          },
+          "requests": {
+            "solo": 0
+          },
+          "seconds": 0.02,
+          "report_file": "reports/syntax_error-20261222-032535-ad75240e.json"
+        }
+      ]
+    }
+  ]
+}

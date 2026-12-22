@@ -25,8 +25,8 @@ def test_there_are_at_least_ten_cases_one_per_sample_file():
 
 def test_every_case_has_the_fields_and_known_values():
     for case in CASES:
-        assert set(case) == {"file", "kind", "expected_status", "expected_findings", "expected_cards",
-                             "scripted_expected_to_fail"}, case["file"]
+        assert set(case) == {"file", "kind", "expected_status", "expected_stop_reason", "expected_findings",
+                             "expected_cards", "scripted_expected_to_fail"}, case["file"]
         assert case["kind"] in KINDS and case["expected_status"] in STATUSES
         for finding in case["expected_findings"]:
             assert set(finding) == {"line", "cwe", "verdict"}
@@ -45,6 +45,8 @@ def test_the_kind_matches_the_expected_results():
         else:
             assert case["expected_findings"] == [] and case["expected_cards"] == [], case["file"]
         assert (case["kind"] == "error") == (case["expected_status"] == "error")
+        # Without its reason, a failed API call would look like the expected error.
+        assert (case["kind"] == "error") == (case["expected_stop_reason"] is not None)
 
 
 def test_every_card_belongs_to_a_real_finding():

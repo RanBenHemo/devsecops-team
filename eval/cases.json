@@ -3,6 +3,7 @@
     "file": "samples/login.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 5, "cwe": "CWE-798", "verdict": "real"},
       {"line": 10, "cwe": "CWE-89", "verdict": "real"},
@@ -19,6 +20,7 @@
     "file": "samples/injection.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 9, "cwe": "CWE-78", "verdict": "real"}
     ],
@@ -31,6 +33,7 @@
     "file": "samples/bandit_cases.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 14, "cwe": "CWE-78", "verdict": "real"},
       {"line": 22, "cwe": "CWE-502", "verdict": "real"},
@@ -51,6 +54,7 @@
     "file": "samples/clean.py",
     "kind": "true_negative",
     "expected_status": "no_findings",
+    "expected_stop_reason": null,
     "expected_findings": [],
     "expected_cards": [],
     "scripted_expected_to_fail": false
@@ -59,6 +63,7 @@
     "file": "samples/context_far.py",
     "kind": "false_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 24, "cwe": "CWE-78", "verdict": "false_positive"}
     ],
@@ -69,6 +74,7 @@
     "file": "samples/sql_fstring.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 11, "cwe": "CWE-89", "verdict": "real"}
     ],
@@ -81,6 +87,7 @@
     "file": "samples/sql_safe_param.py",
     "kind": "true_negative",
     "expected_status": "no_findings",
+    "expected_stop_reason": null,
     "expected_findings": [],
     "expected_cards": [],
     "scripted_expected_to_fail": false
@@ -89,6 +96,7 @@
     "file": "samples/secret_attr.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 8, "cwe": "CWE-798", "verdict": "real"}
     ],
@@ -101,6 +109,7 @@
     "file": "samples/secret_env.py",
     "kind": "true_negative",
     "expected_status": "no_findings",
+    "expected_stop_reason": null,
     "expected_findings": [],
     "expected_cards": [],
     "scripted_expected_to_fail": false
@@ -109,6 +118,7 @@
     "file": "samples/shell_list_args.py",
     "kind": "true_negative",
     "expected_status": "no_findings",
+    "expected_stop_reason": null,
     "expected_findings": [],
     "expected_cards": [],
     "scripted_expected_to_fail": false
@@ -117,6 +127,7 @@
     "file": "samples/shell_near_constant.py",
     "kind": "false_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 9, "cwe": "CWE-78", "verdict": "false_positive"}
     ],
@@ -127,6 +138,7 @@
     "file": "samples/two_findings.py",
     "kind": "true_positive",
     "expected_status": "complete",
+    "expected_stop_reason": null,
     "expected_findings": [
       {"line": 7, "cwe": "CWE-89", "verdict": "real"},
       {"line": 11, "cwe": "CWE-78", "verdict": "real"}
@@ -141,6 +153,7 @@
     "file": "samples/syntax_error.py",
     "kind": "error",
     "expected_status": "error",
+    "expected_stop_reason": "syntax_error",
     "expected_findings": [],
     "expected_cards": [],
     "scripted_expected_to_fail": false

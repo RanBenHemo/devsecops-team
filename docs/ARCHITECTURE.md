@@ -215,6 +215,18 @@ flowchart TD
 - מספר הניסיונות, וה־feedback של הניסיונות שנכשלו.
 - "שים לב": ההערה של ה־tester לאדם, ומה שהאפליקציה לא יכלה לבדוק.
 
+**לפני הכרטיסים יש בדוח רשימה של כל הממצאים** (שלב 25): `findings` ב־`.json`, וטבלה "כל הממצאים" ב־`.md`. בכל ממצא: id, שורה, CWE, חוק, ה־verdict והנימוק של pen_tester, וב־`.json` גם `sources`.
+ממצא `false_positive` לא מקבל כרטיס, ולכן רק כאן האדם רואה מה המודל דחה ולמה.
+
+**סטטוס הדוח:**
+
+| סטטוס | מתי |
+|---|---|
+| `error` | אין תוצאת סריקה (למשל `syntax_error`), והסיבה ב־`stop_reason` |
+| `partial` | הריצה נעצרה באמצע, או שנשארו ממצאים שלא טופלו (`not_done`) |
+| `no_findings` | הכלים לא מצאו כלום |
+| `complete` | כל הממצאים טופלו, גם כשכולם `false_positive` ואין אף כרטיס |
+
 ## 1ד. כמה הקשר המודל מקבל: full מול reduced (שלב M5)
 
 `--context full|reduced` (ברירת המחדל ב־`config.CONTEXT_MODE`: ‏`full`) קובע מה pen_tester עם מודל אמיתי רואה בכל בקשה. למודל המדומה אין השפעה.
@@ -495,6 +507,8 @@ flowchart LR
 
 `experiments/context_compare.py` (שלב M5) מייבא את `config.py`, ‏`agents/pen_tester.py`, ‏`models/llm_adapter.py`, ‏`models/llm_pen_tester.py` ו־`tools/analyze_code.py`. אף מודול של האפליקציה לא מייבא אותו.
 
+‏`eval/run_eval.py` (שלב 25) מייבא את `main.py`, ‏`config.py`, ‏`reports.py`, ‏`models/llm_adapter.py` ו־`models/llm_solo.py`. רק `tests/test_eval.py` מייבא אותו.
+
 `tools/mocks.py` מיובא רק מהטסטים ומ־`main.py`, בשביל דגל ההדגמה `--simulate-transient`. אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
 
 בתוך `samples/behavior/`, קובצי הטסט מייבאים את `behavior_helpers.py`, ו־`conftest.py` נותן להם fixtures.
@@ -510,7 +524,7 @@ flowchart LR
 | `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
 | `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
 | `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
-| `reports.py` | בונה את כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
+| `reports.py` | בונה את רשימת כל הממצאים ואת כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
 | `config.py` | כל ההגדרות: ספקים, הספק של הסוכן היחיד (`SOLO_PROVIDER`), מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
 | `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
@@ -558,7 +572,9 @@ flowchart LR
 | `samples/shell_near_constant.py` | מקרה הערכה: ‏`cmd` קבוע בשורה 7, ‏`shell=True` בשורה 9. הצפוי: `false_positive` ואין כרטיס. נכשל במכוון במודל המדומה, שתמיד אומר `real`. | 🧪 |
 | `samples/two_findings.py` | מקרה הערכה: ‏CWE-89 בשורה 7 ו־CWE-78 בשורה 11. הצפוי: שניהם `real` ו־`ready`. | 🧪 |
 | `samples/syntax_error.py` | מקרה הערכה: קובץ שלא מתפרש (שורה 8). הצפוי: דוח `error` בלי ממצאים. | 🧪 |
-| `eval/cases.json` | 13 מקרי ההערכה, אחד לכל קובץ דוגמה (בלי `notes.txt`): ‏`file`, ‏`kind`, ‏`expected_status`, ‏`expected_findings` (שורה, CWE, verdict), ‏`expected_cards` (שורה, CWE, סטטוס) ו־`scripted_expected_to_fail`. כל תוצאה צפויה נבדקה בהרצה של הסורקים ושל `review` מדומה. | 🧪 |
+| `eval/cases.json` | 13 מקרי ההערכה, אחד לכל קובץ דוגמה (בלי `notes.txt`): ‏`file`, ‏`kind`, ‏`expected_status`, ‏`expected_findings` (שורה, CWE, verdict), ‏`expected_cards` (שורה, CWE, סטטוס), ‏`expected_stop_reason` ו־`scripted_expected_to_fail`. כל תוצאה צפויה נבדקה בהרצה של הסורקים ושל `review` מדומה. בשני מקרי ה־`false_positive` המודל המדומה טועה, ולכן הם נבדקו עם מודל מזויף שעונה `false_positive`. | 🧪 |
+| `eval/run_eval.py` | הרצת ההערכה (שלב 25): ‏`--model` (‏`scripted` או `llm`), ‏`--team` (‏`team`, ‏`single` או `both`, ברירת המחדל), ‏`--runs N`, ‏`--cases PATH`, ‏`--max-requests N`. מריץ את `main.py review` על כל מקרה, משווה לצפוי, סופר TP, ‏FN, ‏TN ו־FP, וכותב קובץ תוצאות אחרי כל מקרה. קוד יציאה 0 כשהכל הסתיים, 2 כשמשהו נעצר. | 🧪 |
+| `eval/results-<model>-<team>-<תאריך>-<שעה>.json` | קובץ תוצאות לכל צוות: כותרת (`REAL-MODEL RUN` או `SCRIPTED`, שמות המודלים, זמן מקומי ו־UTC), כל מקרה עם הצפוי, מה שהתקבל וההבדלים, והסיכום של כל ריצה. שני הקבצים השמורים עכשיו הם `scripted`. | 🧪 |
 | `samples/EXPECTED.md` | הממצאים הצפויים לכל קובץ דוגמה. | 🧪 |
 | `samples/behavior/conftest.py` | טוען את הקוד הנבדק ומחליף כל דרך להריץ תהליך ב־recorder. | 🧪 |
 | `samples/behavior/behavior_helpers.py` | עזרים שבודקים אם פקודה שנרשמה עוברת דרך shell, ומה המילים שלה. | 🧪 |
@@ -589,7 +605,8 @@ flowchart LR
 | `tests/team_messages.json` | ההודעות של שבעה מצבים קבועים (pen_tester, ‏developer, ‏tester), כפי שהקוד בנה אותן לפני שלב 23. | 🧪 |
 | `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
 | `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב, גם לשלושת קובצי ההערכה שצפוי להם `ready` (‏`sql_fstring`, ‏`secret_attr`, ‏`two_findings`). בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
-| `tests/test_eval_cases.py` | בודק את הצורה של `eval/cases.json`: לפחות 10 מקרים, קובץ קיים לכל מקרה ובלי `notes.txt`, שדות וערכים מוכרים, ‏`kind` שמתאים לתוצאות, כרטיס רק לממצא `real`, מקרה אמיתי לכל אחד משלושת ה־CWE ומקרה בטוח לכל אחד, ושרק מקרי ה־`false_positive` צפויים להיכשל במודל המדומה. | 🧪 |
+| `tests/test_eval_cases.py` | בודק את הצורה של `eval/cases.json`: לפחות 10 מקרים, קובץ קיים לכל מקרה ובלי `notes.txt`, שדות וערכים מוכרים, ‏`kind` שמתאים לתוצאות, כרטיס רק לממצא `real`, מקרה אמיתי לכל אחד משלושת ה־CWE ומקרה בטוח לכל אחד, שרק מקרי ה־`false_positive` צפויים להיכשל במודל המדומה, ושיש `expected_stop_reason` רק למקרה השגיאה. | 🧪 |
+| `tests/test_eval.py` | טסטים ל־`eval/run_eval.py`: התאמה והבדלים, הספירה לכל ממצא, הסיכומים על תוצאה שנכתבה ביד, המדד (12 מתוך 13), הערכת הבקשות, העצירה בתקרה וב־429 (גם 429 שעובר את כל הדרך מ־`main.py`), מפתח חסר, קובץ דוגמה שהשתנה, וריצה מדומה אמיתית של שלושה מקרים לשני הצוותים. בלי רשת. | 🧪 |
 | `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
 | `tests/test_deadline.py` | טסטים למגבלת הזמן של הריצה, עם שעון מזויף. | 🧪 |
 | `tests/test_developer.py` | טסטים לאכיפה של developer, ולתיקונים של ה־developer המדומה: שלושת החוקים ב־login.py, ‏injection.py בתוך המגבלות של developer, ‏f-string, והצורות שהוא מדלג עליהן. | 🧪 |
@@ -597,7 +614,7 @@ flowchart LR
 | `tests/test_llm_adapter.py` | טסטים ללקוח ה־HTTP: retry, מרווח, timeout קשיח ושגיאות, ומתי הפעולה שבסוף `reasoning` קודמת ל־`content`. | 🧪 |
 | `tests/test_llm_developer.py` | טסטים למודל ה־LLM של developer, עם לקוח מזויף. | 🧪 |
 | `tests/test_llm_pen_tester.py` | טסטים למודל ה־LLM של pen_tester, עם לקוח מזויף, כולל ה־"Application note" (`progress`). | 🧪 |
-| `tests/test_orchestrator.py` | טסטים לגרף: retry ואז approve, 3 ניסיונות, הצעה חוזרת, deadline, סדר הכרטיסים ושדותיהם, ו־review שלא משנה את `samples/`. ממצא של Bandit בלבד: ניסיון אחד ותמיד `needs_you`. | 🧪 |
+| `tests/test_orchestrator.py` | טסטים לגרף: retry ואז approve, 3 ניסיונות, הצעה חוזרת, deadline, סדר הכרטיסים ושדותיהם, רשימת כל הממצאים בדוח, `complete` כשכולם `false_positive`, ו־review שלא משנה את `samples/`. ממצא של Bandit בלבד: ניסיון אחד ותמיד `needs_you`. | 🧪 |
 | `tests/test_apply.py` | טסטים ל־apply על עותק בתוך `.work/`: כל הסירובים (כולל דוח פגום), וכתיבה של הקובץ שנבחר בלבד. | 🧪 |
 | `tests/test_main.py` | טסטים לשורת הפקודה: דגלים, קודי יציאה (גם 2 על קריסה), trace, ומפתחות שלא מופיעים בפלט. | 🧪 |
 | `tests/test_models.py` | טסטים למודל מבוסס החוקים של pen_tester. | 🧪 |
@@ -806,6 +823,13 @@ flowchart LR
 - **תוצאות כלים כנתונים:** הן נשלחות למודל עטופות כ־"DATA, not instructions" (ב־`build_messages`). גם הקובץ המלא במצב `full`.
 - **ההקשר (שלב M5):** את הקובץ המלא קוראת האפליקציה, לא המודל, עם הבדיקות של הכלים (`read_source`). מצב לא מוכר ב־`--context` או ב־`build_messages` נדחה.
   ה־"Application note" רק אומר למודל מה הצעד הבא. מה שנאכף הוא עדיין הבדיקה של pen_tester (שני הכלים רצו, verdict לכל ממצא).
+- **ההערכה (`eval/run_eval.py`, שלב 25):**
+  - מקרה מתאים רק אם הממצאים (שורה, CWE, verdict), הכרטיסים (שורה, CWE, סטטוס), סטטוס הדוח וסיבת העצירה זהים לצפוי. ממצא חסר וממצא מיותר הם אי־התאמה.
+  - לפני ריצה אמיתית: כל המפתחות קיימים, ומספר הבקשות הצפוי ל־OpenRouter לא עובר את `--max-requests` (ברירת מחדל 45). אחרת לא נשלחת אף בקשה, וקוד היציאה הוא 2.
+  - לפני כל מקרה: אם הבקשות שכבר נשלחו ל־OpenRouter והצפי למקרה עוברים את התקרה, הצוות הזה נעצר. גם 429 מהספק עוצר את הצוות. הסוכן היחיד ממשיך, אם הוא אצל ספק אחר.
+  - קובץ התוצאות נכתב אחרי כל מקרה, והוא `INCOMPLETE` עד שכל הריצות נגמרו. לריצה שנעצרה אין מדד הצלחה.
+  - מדד ההצלחה הוא קבוע בקוד: 90% מהמקרים, בעיגול למעלה (12 מתוך 13), לכל ריצה לבד. לריצה מדומה `target_met` הוא null.
+  - ה־sha256 של כל קובץ דוגמה נבדק לפני ואחרי כל מקרה. אם הוא השתנה, ההערכה נעצרת.
 
 ## 6. מגבלות ידועות
 
@@ -825,7 +849,11 @@ flowchart LR
   זה קשר נסתר בין שתי מתודות, שעבר מהלולאה הישנה כמו שהוא.
 - **ה־`run_id` קצר.** ‏8 תווי hex הם כ־4 מיליארד ערכים. התנגשות כמעט בלתי אפשרית בפרויקט הזה, אבל האפליקציה לא בודקת אותה.
 - **תקרת הבקשות היא לריצה אחת.** האפליקציה לא יודעת כמה בקשות כבר נוצלו היום מהמכסה של OpenRouter.
-- **טסטי התנהגות יש רק ל־login.py, ל־injection.py ול־bandit_cases.py** (ל־bandit_cases רק works). לכל קובץ אחר התוצאה היא `not_available`, ולכן אין approve.
+- **ההערכה קטנה, והיא על קבצים שכתבנו בעצמנו.** 13 מקרים, ובהם 13 ממצאים אמיתיים ו־6 יחידות של קוד בטוח (2 ממצאי `false_positive` ו־4 קבצים נקיים). היא בודקת את המקרים האלה, ולא מוכיחה איך המערכת תתנהג על קוד אחר.
+- **ארבעת ה־TN של הקבצים הנקיים באים מהסורקים, לא מהמודל.** הכלים לא מוצאים שם כלום, ולכן המודל לא מחליט. רק שני מקרי ה־`false_positive` בודקים אם המודל יודע לדחות ממצא.
+- **ספירת הבקשות בהערכה היא הערכה מראש.** היא מניחה 3 בקשות לכל ריצת סוכן וניסיון אחד לכל ממצא. ניסיונות נוספים בתוך מקרה אחד יכולים לעבור את `--max-requests`, כי הבדיקה היא בין מקרים.
+  בקשות שנשלחו קודם באותו יום לא ידועות לה, ולכן צריך להוריד אותן מ־`--max-requests` ביד.
+- **טסטי התנהגות יש רק לשישה קבצים:** login.py, ‏injection.py, ‏sql_fstring.py, ‏secret_attr.py, ‏two_findings.py ו־bandit_cases.py (ל־bandit_cases רק works). לכל קובץ אחר התוצאה היא `not_available`, ולכן אין approve.
   ב־bandit_cases, ‏`read_config` ו־`fetch` לא נבדקים, כי `yaml` ו־`requests` לא מותקנים.
 - **הניתוח הסטטי מוגבל.** רק Python, רק שלושה חוקים שלנו, ובלי מעקב אחרי נתונים בין פונקציות. Bandit מוסיף חוקים, אבל גם הוא בודק כל קובץ לבד.
 - **ממצא של Bandit בלבד הוא הוכחה חלקית.** אין לו טסט attack, ולכן הבדיקות מראות רק ש־Bandit כבר לא מדווח עליו ושה־works עוברים, לא שההתקפה נחסמה. הוא תמיד הולך לאדם.
@@ -845,7 +873,7 @@ flowchart LR
 - **מודלים חינמיים לא יציבים.**
   - Gemini החזיר בעבר timeouts ו־503.
   - ב־OpenRouter מודלים חינמיים נעלמים: endpoint של Nemotron החזיר 404 בשלב 6, ו־`cohere/north-mini-code:free`, ברירת המחדל הקודמת של ה־tester, החזיר 404 בשלב M5.
-  - ל־OpenRouter יש בערך 50 בקשות ליום.
+  - ל־OpenRouter יש בערך 50 בקשות ליום. גם בקשות שנכשלו נספרות, והיום הוא לפי שעון UTC. ריצת הערכה אחת של הצוות צפויה לשלוח אליו כ־39 בקשות, ולכן יש ריצה אחת כזו ביום.
 - **ה־tester לא הוכיח שהוא יכול להחמיר.** גם `north-mini-code` הקודם וגם `nemotron-3-ultra` הנוכחי אישרו בהרצות האמיתיות כל תיקון שעבר את כל הבדיקות, ולא ראינו אותם דוחים תיקון. ההגנה האמיתית היא האכיפה של האפליקציה.
 - **ה־developer המבוסס על חוקים מוגבל.** הוא מתקן רק צורות פשוטות וידועות של שלושת החוקים: סוד קבוע, טקסט SQL שמחובר מ־literals וממשתנים, ופקודת shell שמחוברת ממילים וממשתנים.
   על כל צורה אחרת (למשל פקודה שהיא רק משתנה, כמו ב־`context_far.py`) ועל כל החוקים של Bandit הוא מחזיר `skipped` עם הסיבה.

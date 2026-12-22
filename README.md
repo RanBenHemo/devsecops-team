@@ -243,7 +243,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `nvidia/nemotron-3-ultra-550b-a55b:free`). מודלים חינמיים ב־OpenRouter נעלמים מדי פעם, ואז מקבלים 404 וצריך לבחור מודל אחר.
 אם גם המודל הזה מחזיר 404, מודל הגיבוי הוא `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free` (הוא עבד בבדיקה ב־1.12.2026).
-בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום.
+בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום. גם בקשות שנכשלו נספרות, והיום הוא לפי שעון UTC.
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
 
@@ -268,6 +268,8 @@ OPENROUTER_API_KEY=המפתח-שלכם
 - הבעיה, ותוצאת טסט ה־attack לפני ואחרי.
 - ה־diff והבדיקות.
 - הניסיונות שנכשלו, ומה כדאי לבדוק.
+
+לפני הכרטיסים יש טבלה של כל הממצאים, עם ה־verdict והנימוק של pen_tester. ממצא `false_positive` לא מקבל כרטיס, ולכן הוא מופיע רק שם.
 
 רק אדם מחיל תיקונים, ורק אחרי שקרא את הכרטיסים:
 
@@ -397,6 +399,26 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
 התוצאות של הריצה האמיתית מופיעות ב־`docs/ARCHITECTURE.md`, סעיף 1ד.
+
+## הערכה (`eval/run_eval.py`)
+
+מריץ את `review` על 13 המקרים של `eval/cases.json`, לצוות ולסוכן היחיד, ומשווה כל תוצאה לתוצאה הצפויה.
+לכל צוות נכתב קובץ `eval/results-<model>-<team>-<תאריך>-<שעה>.json`, ובסוף מודפסת טבלה קצרה.
+
+```
+# Windows
+.venv\Scripts\python.exe eval/run_eval.py --model scripted
+.venv\Scripts\python.exe eval/run_eval.py --model llm --team both
+
+# macOS / Linux
+.venv/bin/python eval/run_eval.py --model scripted
+.venv/bin/python eval/run_eval.py --model llm --team both
+```
+
+- ‏`--model scripted` לא צריך מפתח ולא שולח בקשות. הוא בודק את ה־pipeline, לא את שיקול הדעת של מודל. שני מקרים (`context_far.py` ו־`shell_near_constant.py`) צפויים להיכשל בו.
+- ‏`--model llm` שולח בקשות אמיתיות. ריצה אחת של הצוות צפויה לשלוח כ־39 בקשות ל־OpenRouter, ולכן מריצים את הצוות פעם אחת ביום (UTC). הסוכן היחיד עובד עם Groq, ויכול לרוץ באותו יום.
+- אם כבר שלחתם היום בקשות ל־OpenRouter, הורידו אותן מ־`--max-requests` (ברירת מחדל 45). כשהתקרה או המכסה נגמרות, הקובץ נשאר `INCOMPLETE` ואין לו מדד הצלחה.
+- **מדד ההצלחה:** לפחות 90% מהמקרים (12 מתוך 13) בכל ריצה של מודל אמיתי, וכל ריצה לבד.
 
 ## הרצת הטסטים
 
