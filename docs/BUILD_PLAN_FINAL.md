@@ -9,7 +9,7 @@ commit, learning mode, no secrets, Hebrew docs, Colab on Linux with Python 3.12 
 Milestone 2 was submitted as tag `milestone-2` (commit `db6108e`).
 **Never move or delete the tags `milestone-1` and `milestone-2`.**
 **Do not merge into `main` until the milestone 2 grade arrives.** Each step branches from the
-previous step's branch (21b → 22 → 23 → 24 → 25 → 26 …), and its PR targets that branch's base
+previous step's branch (21b → 22 → 23 → 24 → 25 → 26 → 26b → 28 → 27), and its PR targets that branch's base
 only when the user says so. When the grade arrives, the user merges the chain in order.
 
 ## 1. What is still missing (promised in the proposal and the milestone reports)
@@ -23,7 +23,8 @@ only when the user says so. When the grade arrives, the user merges the chain in
 | 5 | Docker with no network for the behavior tests | `ARCHITECTURE.md` §7, 6g | missing; the lecturer: only if time remains |
 | 6 | Proof levels on cards (O1 / 6f) | `ARCHITECTURE.md` §7 | only the `proof` field exists |
 
-Rows 1–3 come **before the presentation**. Rows 4–6 come after it, before the final submission.
+Rows 1–3 come **before the presentation**. Row 4 is built before it, off by default, and measured after it.
+Rows 5–6 come after it, before the final submission.
 
 ## 2. Ideas taken from other projects (ideas only, never their code)
 
@@ -166,7 +167,9 @@ each 10–30 lines, one intended weakness or one intended false positive:
   Requests sent earlier that day are not known to the runner: lower `--max-requests` by them.
 - **The days:** the UTC day starts at 02:00 Israel time, so Tuesday 22.12 has a full
   OpenRouter quota. Real run 1 is on Tuesday, run 2 on Wednesday, and Thursday is a spare day.
-- **The single agent: open, the user decides.** All its requests go to Groq, about 117 per run.
+- **Run 2 runs from the branch `step26-evaluation-report`**, so it measures the same code as run 1.
+  The steps built on Tuesday evening are on later branches and use no model quota.
+- **The single agent: see step 26b.** All its requests go to Groq, about 117 per run.
   The plan was to run it on the same day as the team. But Groq's page (read 22.12.2026) gives
   the Free plan 10 requests per minute and 100 per day for `openai/gpt-oss-120b`, for the whole
   account, and the pen_tester needs about 39 of them for a team run. If the account has these
@@ -184,6 +187,46 @@ each 10–30 lines, one intended weakness or one intended false positive:
 - `docs/team_vs_single.json` stays as the milestone 1 record; the new comparison lives in
   `eval/results-*.json`.
 
+### Step 26b · `step26b-solo-resume` — owner Ran, after real run 1
+
+- Prepare the single agent for Groq's free plan. Nothing in the team run changes.
+- Resume: `--resume <result file>` continues an `INCOMPLETE` run on another day, in the same file.
+  Finished cases are kept, also failed ones; only a case that a 429 stopped runs again. The file
+  records when each case ran and the commit of each day. It is refused if the cases, the samples
+  or the model changed.
+- `--max-solo-requests N`: a case that does not fit today is left, and the next one that fits runs.
+- The single agent's review deadline is 1,800 seconds (`SOLO_REVIEW_DEADLINE_SECONDS`): about 27
+  seconds per request with the token pacing, 33 requests for `bandit_cases.py` (15 minutes), and 57
+  for `login.py` with 3 attempts per finding (26 minutes). The team's stays 600 seconds.
+- **Days per run: at least two, three with a safety margin.** Run 1 used 38 of Groq's 100 daily
+  requests, so 62 are left; one single-agent run needs about 112 to 117. With a cap of 55 a day it
+  takes three days. Its tokens (an estimate: 227,000 to 274,000) are also more than the 200,000 of
+  one day, so it does not fit in one day even without a team run.
+
+### Step 28 · `step28-sarif` — owner Ran, after step 26b
+
+- Output only: no decision, status or exit code changes.
+- `reports.py` also writes `reports/<name>.sarif` (SARIF 2.1.0): `ruleId` = CWE and rule,
+  location = file and line, the card status in `properties`. A test checks the required
+  keys and that it is valid JSON.
+
+### Step 27 · `step27-rag` (lesson 6, row 4) — owner Ran, after step 28
+
+- **Behind a `--rag` flag that is off by default.** Without the flag every message to the models
+  stays as it is, so the systems measured in the real runs do not change.
+- Read the lesson 6 material the user gave first, and follow its pattern and names. If it uses a library
+  that is not installed (a vector store, embeddings), ask the user before adding it.
+- `knowledge/`: short notes **we write ourselves** for CWE-78, CWE-89, CWE-798 and the
+  Bandit rules we see: the weakness, the accepted fix, and the source URL (OWASP Cheat
+  Sheets, cwe.mitre.org). No copied text.
+- The application (not the model) retrieves by CWE and rule name and attaches the notes as
+  DATA to pen_tester and developer. It is **not** a new agent tool, so the approved tools
+  table does not change.
+- The card lists which notes were used. Tests: retrieval returns the right note; the notes
+  reach the prompt wrapped as DATA; an unknown CWE gets no note and nothing breaks.
+- Measure **after the presentation**: rerun the evaluation with and without `--rag` and add the
+  result to `EVALUATION.md`.
+
 ### Presentation prep (Thursday 24.12) — Ran and Chen
 
 - A demo that needs no network: scripted `review samples/login.py` (three `ready`),
@@ -194,26 +237,6 @@ each 10–30 lines, one intended weakness or one intended false positive:
 ## 4. Steps after the presentation, before the final submission
 
 One at a time, in this order; ask the user before starting each one.
-
-### Step 27 · `step27-rag` (lesson 6, row 4)
-
-- Read the lesson 6 notebook first and follow its pattern and names. If it uses a library
-  that is not installed (a vector store, embeddings), ask the user before adding it.
-- `knowledge/`: short notes **we write ourselves** for CWE-78, CWE-89, CWE-798 and the
-  Bandit rules we see: the weakness, the accepted fix, and the source URL (OWASP Cheat
-  Sheets, cwe.mitre.org). No copied text.
-- The application (not the model) retrieves by CWE and rule name and attaches the notes as
-  DATA to pen_tester and developer. It is **not** a new agent tool, so the approved tools
-  table does not change.
-- The card lists which notes were used. Tests: retrieval returns the right note; the notes
-  reach the prompt wrapped as DATA; an unknown CWE gets no note and nothing breaks.
-- Measure: rerun the evaluation with and without RAG and add the result to `EVALUATION.md`.
-
-### Step 28 · `step28-sarif`
-
-- `reports.py` also writes `reports/<name>.sarif` (SARIF 2.1.0): `ruleId` = CWE and rule,
-  location = file and line, the card status in `properties`. A test checks the required
-  keys and that it is valid JSON.
 
 ### Step 29 · `step29-proof-levels` (optional, row 6)
 
@@ -243,11 +266,12 @@ Ran builds every step; Chen is not assigned a step. The contribution table must 
 |---|---|
 | Sun 20.12 | plan approved, step 21b (CI) |
 | Mon 21.12 | step 22, step 23 |
-| Tue 22.12 | step 24, step 25, real eval run 1 (it is also the quota probe) |
-| Wed 23.12 | real eval run 2, step 26 |
+| Tue 22.12 | step 24, step 25, real eval run 1 (it is also the quota probe); then steps 26b, 28, 27, with no model quota |
+| Wed 23.12 | real eval run 2 from `step26-evaluation-report`, step 26 |
 | Thu 24.12 | presentation prep, with Chen; spare day for a run that was stopped |
 | Fri 25.12 | **presentation** |
-| after the grade | merge the chain into `main` in order; then steps 27, 28, 31 (29, 30 if time) |
+| after the presentation | the evaluation with and without `--rag` |
+| after the grade | merge the chain into `main` in order; then step 31 (29, 30 before it, if time) |
 
 If time runs short, step 24 starts with fewer new samples (at least 10 cases in all) and the
 rest are added after the presentation.

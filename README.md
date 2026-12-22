@@ -326,7 +326,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ### מגבלות זמן
 
 - ‏`HTTP_TIMEOUT` (30 שניות) הוא גבול קשיח לבקשה שלמה למודל, גם אם השרת שולח בייטים לאט.
-- ‏`RUN_DEADLINE_SECONDS` (300 שניות, ו־`REVIEW_DEADLINE_SECONDS` = 600 ל־`review`) הוא גבול לכל הרצה של `main.py`.
+- ‏`RUN_DEADLINE_SECONDS` (300 שניות, ‏`REVIEW_DEADLINE_SECONDS` = 600 ל־`review`, ו־`SOLO_REVIEW_DEADLINE_SECONDS` = 1,800 ל־`--team single`) הוא גבול לכל הרצה של `main.py`.
 - ‏`MAX_REQUESTS_PER_RUN`: לכל היותר 20 בקשות ל־OpenRouter בהרצה אחת. כשהוא עובר, אף סוכן לא מתחיל צעד חדש,
   הפלט כולל `run_deadline` עם רשימת מה שלא נעשה, וקוד היציאה הוא 2.
 - עם `--trace` כל צעד מודפס ל־stderr ברגע שהוא קורה (שורות שמתחילות ב־`[trace] `), והמסלול המלא מודפס בסוף.
@@ -416,7 +416,14 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
 - ‏`--model scripted` לא צריך מפתח ולא שולח בקשות. הוא בודק את ה־pipeline, לא את שיקול הדעת של מודל. שני מקרים (`context_far.py` ו־`shell_near_constant.py`) צפויים להיכשל בו.
-- ‏`--model llm` שולח בקשות אמיתיות. ריצה אחת של הצוות צפויה לשלוח כ־39 בקשות ל־OpenRouter, ולכן מריצים את הצוות פעם אחת ביום (UTC). הסוכן היחיד עובד עם Groq, ויכול לרוץ באותו יום.
+- ‏`--model llm` שולח בקשות אמיתיות. ריצה אחת של הצוות צפויה לשלוח כ־39 בקשות ל־OpenRouter, ולכן מריצים את הצוות פעם אחת ביום (UTC). הסוכן היחיד עובד עם Groq, וריצה אחת שלו לא נכנסת ביום אחד במסלול החינמי.
+- **הסוכן היחיד על פני כמה ימים:** מריצים עם `--team single --max-solo-requests 55`, ובכל יום נוסף מוסיפים `--resume` ואת קובץ התוצאות. מקרים שהסתיימו לא רצים שוב, גם אם נכשלו:
+
+  ```
+  .venv\Scripts\python.exe eval/run_eval.py --model llm --team single --max-solo-requests 55
+  .venv\Scripts\python.exe eval/run_eval.py --model llm --team single --max-solo-requests 55 --resume eval/results-llm-single-<תאריך>-<שעה>.json
+  ```
+
 - אם כבר שלחתם היום בקשות ל־OpenRouter, הורידו אותן מ־`--max-requests` (ברירת מחדל 45). כשהתקרה או המכסה נגמרות, הקובץ נשאר `INCOMPLETE` ואין לו מדד הצלחה.
 - **מדד ההצלחה:** לפחות 90% מהמקרים (12 מתוך 13) בכל ריצה של מודל אמיתי, וכל ריצה לבד.
 

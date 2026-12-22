@@ -108,7 +108,8 @@ def review_command(argv):
             print(f"error: {error}", file=sys.stderr)
             return 2
     models = MODELS[args.model]
-    deadline = Deadline(config.REVIEW_DEADLINE_SECONDS)
+    deadline = Deadline(config.SOLO_REVIEW_DEADLINE_SECONDS if args.team == "single"
+                        else config.REVIEW_DEADLINE_SECONDS)
     remove_stale_copies()
     run_id = new_run_id()  # made by the application; every trace line, copy folder and report file carries it
     recorder = None
