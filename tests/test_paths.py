@@ -26,8 +26,8 @@ INJECTION = "samples/injection.py"
 SUCCESS_NODES = [
     "scan",
     "next_finding", "develop", "verify",
-    "next_finding", "develop",
-    "next_finding", "develop",
+    "next_finding", "develop", "verify",
+    "next_finding", "develop", "verify",
     "next_finding",
     "report",
 ]
@@ -61,7 +61,7 @@ def test_success():
     assert state["not_done"] == []
     assert report["status"] == "complete"
     assert report["file"] == LOGIN
-    assert card_statuses(report) == {"F1": "ready", "F2": "needs_you", "F3": "needs_you"}
+    assert card_statuses(report) == {"F1": "ready", "F2": "ready", "F3": "ready"}
 
 
 # ---------- 2. missing information ----------
@@ -89,7 +89,7 @@ def test_missing_info():
     assert report["status"] == "complete"
     assert report["run_id"] == run_id
     assert report["file"] == LOGIN
-    assert card_statuses(report) == {"F1": "ready", "F2": "needs_you", "F3": "needs_you"}
+    assert card_statuses(report) == {"F1": "ready", "F2": "ready", "F3": "ready"}
 
 
 # ---------- 3. transient failure ----------
@@ -106,7 +106,7 @@ def test_transient(monkeypatch):
     assert nodes(state) == SUCCESS_NODES
     assert state["stop_reason"] is None
     assert report["status"] == "complete"
-    assert card_statuses(report) == {"F1": "ready", "F2": "needs_you", "F3": "needs_you"}
+    assert card_statuses(report) == {"F1": "ready", "F2": "ready", "F3": "ready"}
 
 
 def test_transient_all_attempts_fail(monkeypatch):

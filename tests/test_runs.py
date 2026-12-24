@@ -107,8 +107,7 @@ def test_two_runs_on_one_compiled_graph_never_mix():
     text_a, text_b = json.dumps(state_a, default=str), json.dumps(state_b, default=str)
     assert "login.py" not in text_b and RUN_A not in text_b
     assert "injection.py" not in text_a and RUN_B not in text_a
-    # The copies of each run are in that run's own folder (kept here with keep_work). Run B's
-    # only copy is its attack_before copy: the scripted developer skips the injection.py finding.
+    # The copies of each run are in that run's own folder (kept here with keep_work).
     assert copy_ids(state_a) and copy_ids(state_a) <= folders(RUN_A)
     assert copy_ids(state_b) <= folders(RUN_B) and folders(RUN_B)
     assert folders(RUN_A).isdisjoint(folders(RUN_B))

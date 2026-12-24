@@ -175,11 +175,30 @@ def scripted_review():
     return review(ScriptedPenTesterModel(), ScriptedDeveloperModel(), ScriptedTesterModel())
 
 
-def test_cards_put_needs_you_first_and_have_every_field():
+class SkipsSqlDeveloper(ScriptedDeveloperModel):
+    """The scripted developer, but it skips sql_concat, so one card of login.py is needs_you."""
+
+    def decide(self, state):
+        if state["finding"]["rule"] == "sql_concat":
+            return {"kind": "final", "text": "Skipped.", "proposal": {
+                "finding_id": state["finding"]["id"], "status": "skipped", "explanation": "test: no fix"}}
+        return super().decide(state)
+
+
+def test_scripted_review_of_login_gives_three_ready_cards():
     report = scripted_review()
 
+    assert [(c["id"], c["status"], c["attempts"]) for c in report["cards"]] == [
+        ("F1", "ready", 1), ("F2", "ready", 1), ("F3", "ready", 1)]
+    assert {c["checks"]["works"] for c in report["cards"]} == {"passed"}
+    assert {c["checks"]["attack"] for c in report["cards"]} == {"passed"}
+
+
+def test_cards_put_needs_you_first_and_have_every_field():
+    report = review(ScriptedPenTesterModel(), SkipsSqlDeveloper(), ScriptedTesterModel())
+
     assert [(c["id"], c["status"]) for c in report["cards"]] == [
-        ("F2", "needs_you"), ("F3", "needs_you"), ("F1", "ready")]
+        ("F2", "needs_you"), ("F1", "ready"), ("F3", "ready")]
     f1 = card(report, "F1")
     assert set(f1) == {"id", "status", "cwe", "rule", "file", "line", "sources", "proof", "problem", "reason",
                        "attack", "change", "diff", "checks", "attempts", "failed_attempts", "look_here"}
@@ -190,7 +209,7 @@ def test_cards_put_needs_you_first_and_have_every_field():
     assert f1["checks"] == {"closed": True, "new_findings": [], "works": "passed", "attack": "passed"}
     assert f1["diff"].startswith("--- a/samples/login.py")
     assert f1["problem"] and f1["look_here"] == []
-    # The scripted developer skips sql_concat: the card says why, and no tests ran.
+    # This developer skips sql_concat: the card says why, and no tests ran.
     f2 = card(report, "F2")
     assert f2["change"] is None and f2["checks"]["works"] == "not_run"
     assert any("לא הציע תיקון" in item for item in f2["look_here"])
