@@ -590,8 +590,9 @@ flowchart LR
 | `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
 | `.env.example` | שמות המפתחות ושמות המודלים האופציונליים, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
 | `colab/devsecops_milestone2.ipynb` | המחברת היחידה בריפו (המחברת של אבן דרך 1 נשארת בתגית `milestone-1`): clone, התקנה, טסטים, שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, שתי שיחות עם `thread_id` שונה, ארבעת המסלולים מה־traces השמורים (`paths_demo()`: רצף הצמתים וסוף הריצה), ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
-| `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/` ו־`.claude/tmp/`. | ⚙️ |
-| `README.md` | הוראות התקנה והרצה בעברית, עם שני השמות, כפתור "Open in Colab", פקודת macOS/Linux ליד כל פקודת Windows, ומפה ממבנה ה־`src/` של דף הדרישות למבנה שלנו. | ⚙️ |
+| `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/`, ‏`.claude/tmp/` ו־`.DS_Store`. | ⚙️ |
+| `.github/workflows/tests.yml` | ‏CI ב־GitHub Actions: ‏`pytest -q` על `ubuntu-latest` עם Python 3.12 ו־3.13, בכל push ובכל PR. מתקין רק את `requirements.txt`, ובלי מפתחות או secrets, כי כל הטסטים רצים עם המודלים המדומים. | ⚙️ |
+| `README.md` | הוראות התקנה והרצה בעברית, עם שני השמות, כפתור "Open in Colab", תג ה־CI ("tests"), פקודת macOS/Linux ליד כל פקודת Windows, ומפה ממבנה ה־`src/` של דף הדרישות למבנה שלנו. | ⚙️ |
 | `CLAUDE.md` | מפנה ל־`AGENTS.md`. | ⚙️ |
 | `AGENTS.md` | הכללים של הפרויקט ל־Claude, כולל הדרישה שהקוד ירוץ גם על Linux ב־Colab עם Python 3.12 ו־3.13. | ⚙️ |
 | `docs/BUILD_PLAN.md` | תוכנית הבנייה (גרסה 3.2): שלבי אבן דרך 1 ואחריה. | ⚙️ |

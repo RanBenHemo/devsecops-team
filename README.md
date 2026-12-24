@@ -1,6 +1,7 @@
 # DevSecOps Agent Team
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RanBenHemo/devsecops-team/blob/main/colab/devsecops_milestone2.ipynb)
+[![tests](https://github.com/RanBenHemo/devsecops-team/actions/workflows/tests.yml/badge.svg)](https://github.com/RanBenHemo/devsecops-team/actions/workflows/tests.yml)
 
 Three AI agents that check Python code for security issues:
 - Pen tester: finds weaknesses
@@ -401,5 +402,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 import sys
 !{sys.executable} -m pytest -q
 ```
+
+ב־GitHub, ‏`.github/workflows/tests.yml` מריץ את אותה פקודה על Linux עם Python 3.12 ו־3.13, בכל push ובכל PR, בלי מפתחות (התג "tests" למעלה).
 
 הממצאים הצפויים לכל קובץ דוגמה מופיעים ב־`samples/EXPECTED.md`.
