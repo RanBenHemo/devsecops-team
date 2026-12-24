@@ -1,0 +1,161 @@
+[
+  {
+    "file": "samples/login.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 5, "cwe": "CWE-798", "verdict": "real"},
+      {"line": 10, "cwe": "CWE-89", "verdict": "real"},
+      {"line": 18, "cwe": "CWE-78", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 5, "cwe": "CWE-798", "status": "ready"},
+      {"line": 10, "cwe": "CWE-89", "status": "ready"},
+      {"line": 18, "cwe": "CWE-78", "status": "ready"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/injection.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 9, "cwe": "CWE-78", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 9, "cwe": "CWE-78", "status": "ready"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/bandit_cases.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 14, "cwe": "CWE-78", "verdict": "real"},
+      {"line": 22, "cwe": "CWE-502", "verdict": "real"},
+      {"line": 27, "cwe": "CWE-20", "verdict": "real"},
+      {"line": 31, "cwe": "CWE-327", "verdict": "real"},
+      {"line": 36, "cwe": "CWE-295", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 14, "cwe": "CWE-78", "status": "needs_you"},
+      {"line": 22, "cwe": "CWE-502", "status": "needs_you"},
+      {"line": 27, "cwe": "CWE-20", "status": "needs_you"},
+      {"line": 31, "cwe": "CWE-327", "status": "needs_you"},
+      {"line": 36, "cwe": "CWE-295", "status": "needs_you"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/clean.py",
+    "kind": "true_negative",
+    "expected_status": "no_findings",
+    "expected_stop_reason": null,
+    "expected_findings": [],
+    "expected_cards": [],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/context_far.py",
+    "kind": "false_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 24, "cwe": "CWE-78", "verdict": "false_positive"}
+    ],
+    "expected_cards": [],
+    "scripted_expected_to_fail": true
+  },
+  {
+    "file": "samples/sql_fstring.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 11, "cwe": "CWE-89", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 11, "cwe": "CWE-89", "status": "ready"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/sql_safe_param.py",
+    "kind": "true_negative",
+    "expected_status": "no_findings",
+    "expected_stop_reason": null,
+    "expected_findings": [],
+    "expected_cards": [],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/secret_attr.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 8, "cwe": "CWE-798", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 8, "cwe": "CWE-798", "status": "ready"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/secret_env.py",
+    "kind": "true_negative",
+    "expected_status": "no_findings",
+    "expected_stop_reason": null,
+    "expected_findings": [],
+    "expected_cards": [],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/shell_list_args.py",
+    "kind": "true_negative",
+    "expected_status": "no_findings",
+    "expected_stop_reason": null,
+    "expected_findings": [],
+    "expected_cards": [],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/shell_near_constant.py",
+    "kind": "false_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 9, "cwe": "CWE-78", "verdict": "false_positive"}
+    ],
+    "expected_cards": [],
+    "scripted_expected_to_fail": true
+  },
+  {
+    "file": "samples/two_findings.py",
+    "kind": "true_positive",
+    "expected_status": "complete",
+    "expected_stop_reason": null,
+    "expected_findings": [
+      {"line": 7, "cwe": "CWE-89", "verdict": "real"},
+      {"line": 11, "cwe": "CWE-78", "verdict": "real"}
+    ],
+    "expected_cards": [
+      {"line": 7, "cwe": "CWE-89", "status": "ready"},
+      {"line": 11, "cwe": "CWE-78", "status": "ready"}
+    ],
+    "scripted_expected_to_fail": false
+  },
+  {
+    "file": "samples/syntax_error.py",
+    "kind": "error",
+    "expected_status": "error",
+    "expected_stop_reason": "syntax_error",
+    "expected_findings": [],
+    "expected_cards": [],
+    "scripted_expected_to_fail": false
+  }
+]

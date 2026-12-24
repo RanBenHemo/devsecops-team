@@ -1,7 +1,8 @@
 """The single agent (main.py review --team single): one agent, one model, the team's steps and rules.
 
-Scripted model only. The run only reads samples/login.py; apply writes only to a
-copy of it inside a temporary project, never to samples/.
+Scripted model (the real model's tests are in tests/test_llm_solo.py). The run only
+reads samples/login.py; apply writes only to a copy of it inside a temporary project,
+never to samples/.
 """
 
 import hashlib
@@ -111,9 +112,16 @@ def test_main_review_team_single(capsys):
     assert cards(report) == EXPECTED_CARDS and report["model_requests"] == {"solo": 0}
 
 
-def test_team_single_with_a_real_model_is_refused_before_any_request(capsys):
+def test_team_single_with_a_real_model_and_no_key_stops_before_any_request(capsys, monkeypatch):
+    # Since step 23 the single agent has a real model (models/llm_solo.py); without a key it stops.
+    monkeypatch.delenv("SOLO_PROVIDER", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
     assert main(["review", "samples/login.py", "--team", "single", "--model", "llm"]) == 2
-    assert "only a scripted model" in capsys.readouterr().err
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "error" and report["cards"] == []
+    assert report["model_requests"] == {"solo": 0}
+    assert "missing_api_key" in json.dumps(report)
 
 
 def test_the_saved_single_trace_has_only_the_solo_agent():

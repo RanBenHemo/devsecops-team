@@ -76,6 +76,20 @@ def progress(state):
     return "Both tools ran. Your next action: final, with a verdict for every finding."
 
 
+ASK_FOR_FILE = {"kind": "clarify", "text": "Which Python file should I check?"}
+
+
+def scan_messages(system_prompt, state, context_mode):
+    """The messages of one scan step. The single agent (models/llm_solo.py) uses them too."""
+    task = f"Check this file: {state['file_path']}"
+    # Full mode: the application (never the model) reads the file, with the tools' checks.
+    source = read_source(state["file_path"]) if context_mode == "full" else None
+    messages = build_messages(system_prompt, task, state, context_mode, source)
+    # Last, so the model reads it right before it answers (in the task it was ignored).
+    messages.append({"role": "user", "content": "Application note: " + progress(state)})
+    return messages
+
+
 class LLMPenTesterModel(LLMDecisionModel):
     def __init__(self, client=None, context_mode=None):
         self.client = client or LLMClient(config.AGENT_PROVIDER["pen_tester"])
@@ -85,12 +99,6 @@ class LLMPenTesterModel(LLMDecisionModel):
 
     def decide(self, state):
         if not state.get("file_path"):
-            return {"kind": "clarify", "text": "Which Python file should I check?"}
-        task = f"Check this file: {state['file_path']}"
-        # Full mode: the application (never the model) reads the file, with the tools' checks.
-        source = read_source(state["file_path"]) if self.context_mode == "full" else None
-        messages = build_messages(SYSTEM_PROMPT, task, state, self.context_mode, source)
-        # Last, so the model reads it right before it answers (in the task it was ignored).
-        messages.append({"role": "user", "content": "Application note: " + progress(state)})
-        reply = self.client.chat(messages)
+            return dict(ASK_FOR_FILE)
+        reply = self.client.chat(scan_messages(SYSTEM_PROMPT, state, self.context_mode))
         return self.parse(reply)

@@ -35,6 +35,12 @@ RETRY_WAITS = (2, 6)
 # A Retry-After header is followed, but never longer than this.
 MAX_RETRY_AFTER = 20
 
+# A rough size of text, used only when the answer does not say how many tokens the request took.
+CHARS_PER_TOKEN = 4
+# provider -> (when its last request ended, seconds to wait after it). Shared by every client of the
+# process: the limit belongs to the account, and each review of an evaluation makes new clients.
+token_gaps = {}
+
 
 class LLMError(Exception):
     """A model call failed. code is one of:
@@ -138,10 +144,22 @@ def choose_answer(content, reasoning):
     return content
 
 
+def tokens_used(text, estimate):
+    """The tokens the provider counted ("usage" in its answer), or the estimate when it gave none."""
+    try:
+        return int(json.loads(text)["usage"]["total_tokens"])
+    except (ValueError, KeyError, TypeError):
+        return estimate
+
+
 class LLMClient:
-    def __init__(self, provider, transport=None, timeout=config.HTTP_TIMEOUT, sleep=None, clock=None):
+    def __init__(self, provider, transport=None, timeout=config.HTTP_TIMEOUT, sleep=None, clock=None,
+                 model_env=None):
         self.provider = provider
         self.spec = config.PROVIDERS[provider]
+        # The variable that may name another model. The single agent passes SOLO_MODEL, so the
+        # model of a team agent (GROQ_MODEL, ...) never changes the single agent's model.
+        self.model_env = model_env or self.spec["model_env"]
         self.transport = transport or urllib_transport
         self.timeout = timeout
         # sleep and clock can be replaced, so tests never really wait.
@@ -159,7 +177,7 @@ class LLMClient:
 
     @property
     def model(self):
-        return os.environ.get(self.spec["model_env"]) or DEFAULT_MODELS[self.provider]
+        return os.environ.get(self.model_env) or DEFAULT_MODELS[self.provider]
 
     def chat(self, messages):
         """Send the messages and return the answer text."""
@@ -180,7 +198,8 @@ class LLMClient:
             "temperature": 0,
         }).encode("utf-8")
 
-        text = self.send_with_retries(url, headers, body)
+        estimate = sum(len(message["content"]) for message in messages) / CHARS_PER_TOKEN
+        text = self.send_with_retries(url, headers, body, estimate)
         try:
             message = json.loads(text)["choices"][0]["message"]
             content = message["content"]
@@ -191,7 +210,7 @@ class LLMClient:
             raise LLMError("bad_response")
         return content
 
-    def send_with_retries(self, url, headers, body):
+    def send_with_retries(self, url, headers, body, estimated_tokens=0):
         """Send the request, retrying a timeout or a temporary status at most twice.
         Returns the answer text, or raises the LLMError of the last attempt."""
         for attempt in range(1, len(RETRY_WAITS) + 2):
@@ -204,13 +223,17 @@ class LLMClient:
             if self.max_requests is not None and self.requests >= self.max_requests:
                 raise LLMError("request_cap")
             self.requests += 1
-            retry_after = None
+            text, retry_after = "", None
             try:
                 status, text, retry_after = self.transport(url, headers, body, timeout)
                 error = None if status == 200 else LLMError("http_error", status)
             except TimeoutError:
                 error = LLMError("timeout")
             self.last_request_end = self.clock()
+            per_minute = config.TOKENS_PER_MINUTE.get(self.provider)
+            if per_minute:
+                seconds = tokens_used(text, estimated_tokens) * 60 / per_minute
+                token_gaps[self.provider] = (self.last_request_end, seconds)
 
             if error is None:
                 return text
@@ -224,9 +247,12 @@ class LLMClient:
             self.sleep(wait)
 
     def wait_for_gap(self):
-        """Keep at least min_interval seconds between two requests of this client."""
-        if self.last_request_end is None or not self.min_interval:
-            return
-        waited = self.clock() - self.last_request_end
-        if waited < self.min_interval:
-            self.sleep(self.min_interval - waited)
+        """Keep min_interval seconds between two requests of this client, and stay under the
+        provider's tokens per minute, whichever takes longer."""
+        gaps = [token_gaps[self.provider]] if self.provider in token_gaps else []
+        if self.last_request_end is not None:
+            gaps.append((self.last_request_end, self.min_interval))
+        now = self.clock()
+        wait = max((end + seconds - now for end, seconds in gaps), default=0)
+        if wait > 0:
+            self.sleep(wait)

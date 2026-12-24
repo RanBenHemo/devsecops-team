@@ -127,26 +127,56 @@ each 10–30 lines, one intended weakness or one intended false positive:
 
 ### Step 25 · `step25-eval-runner` — owner Ran, after step 24
 
-- `eval/run_eval.py --model scripted|llm --team team|single --runs N --cases eval/cases.json`
-  runs `review` on every case, in alternating order of teams, and writes
-  `eval/results-<model>-<team>.json` with a header: date, model names,
-  `REAL-MODEL RUN` or `SCRIPTED`.
-- Per case: matched or not (findings by line and CWE, verdicts and card statuses equal the
-  expected), time, model requests, attempts, the stop reason.
-- Totals: **matched cases / total** (the success metric), TP, FN, TN, FP, TPR, FPR,
+- `eval/run_eval.py --model scripted|llm --team team|single|both --runs N --cases eval/cases.json`
+  runs `review` on every case, in alternating order of teams (`both` is the default), and
+  writes `eval/results-<model>-<team>-<date>-<time>.json` with a header: date, model names,
+  `REAL-MODEL RUN` or `SCRIPTED`. The date and time are in the name, so a second run never
+  overwrites the first.
+- First, the review report (`.json` and `.md`) gets every finding with its verdict and
+  reason, not only the cards, so the human also sees what the model marked
+  `false_positive` (before this step a `false_positive` finding was in no card and not in the
+  report). The runner reads the verdicts from the report, never from the trace.
+- A review whose findings are all `false_positive` ends as `complete`. `no_findings` now
+  means only that the tools found nothing.
+- Per case: matched or not (findings by line and CWE, verdicts, card statuses, the report's
+  status and `expected_stop_reason` all equal the expected), time, model requests, attempts,
+  the stop reason.
+- Totals: **matched cases / total**, TP, FN, TN, FP, TPR, FPR,
   score = TPR − FPR, share of `ready` cards, mean attempts, requests, time.
+- **The success metric, fixed before any real run:** at least 90% of the cases (12 of 13) in
+  **every** real-model run, each run reported separately. A scripted run is not measured
+  against it.
+- Counting is per finding: a `real` finding is TP or FN, a `false_positive` finding is TN or
+  FP, and a clean file is one safe unit. The error case counts only in the matched cases.
 - The sha256 of every sample before and after: unchanged, or the run fails.
 - It prints a small table. `tests/test_eval.py` runs the scripted mode for both teams on a
   few cases and checks the totals arithmetic on a hand-made result.
-- **Quota:** OpenRouter allows about 50 requests a day. Print the expected request count
-  before a real run and stop if it is above `--max-requests` (default 45).
+- **Quota:** OpenRouter allows about 50 requests per UTC day, and failed requests count too.
+  Print the expected request count before a real run and stop if OpenRouter's part is above
+  `--max-requests` (default 45); check again before every case. A team that runs out, or
+  gets a 429, stops, and its file says `INCOMPLETE` and has no success metric.
 
 ### Step 26 · `step26-evaluation-report` — owner Ran
 
-- **Tuesday, a quota probe:** the user runs one real team run over the 6 existing samples
-  and records the requests per case for each provider. The Wednesday plan is sized from it.
+- **No separate quota probe: the first full real run is the probe.** If OpenRouter runs out,
+  the guard stops the team and marks its file `INCOMPLETE`. That file is kept, but it has no
+  success metric, and the team runs again on another UTC day.
+- **One team run per day.** One run over the 13 cases is expected to send about 39 requests to
+  OpenRouter, out of about 50 per day. Failed requests count too, and the day is a UTC day.
+  Requests sent earlier that day are not known to the runner: lower `--max-requests` by them.
+- **The days:** the UTC day starts at 02:00 Israel time, so Tuesday 22.12 has a full
+  OpenRouter quota. Real run 1 is on Tuesday, run 2 on Wednesday, and Thursday is a spare day.
+- **The single agent: open, the user decides.** All its requests go to Groq, about 117 per run.
+  The plan was to run it on the same day as the team. But Groq's page (read 22.12.2026) gives
+  the Free plan 10 requests per minute and 100 per day for `openai/gpt-oss-120b`, for the whole
+  account, and the pen_tester needs about 39 of them for a team run. If the account has these
+  limits, a single-agent run does not fit in one day, and running it next to the team can also
+  stop the team with a 429.
+- **Groq's 8,000 tokens per minute** (Free plan): before run 1 the Groq client waits after every
+  request in proportion to its tokens (`TOKENS_PER_MINUTE`, 6,000). In a simulation this adds
+  about 5 to 7.5 minutes to a team run.
 - The user (not Claude Code) runs the real evaluation for both teams, at least 2 runs each,
-  starting Wednesday and over two days if the quota needs it. Keys stay in `.env` / Colab Secrets.
+  so on at least two days. Keys stay in `.env` / Colab Secrets.
 - `docs/EVALUATION.md` (Hebrew), **only from the result files**: the totals table team vs
   single, scripted vs real, every failed case with its cause, what was not tested.
 - If three agents show no advantage, say so plainly and tell the user: the proposal
@@ -213,9 +243,9 @@ Ran builds every step; Chen is not assigned a step. The contribution table must 
 |---|---|
 | Sun 20.12 | plan approved, step 21b (CI) |
 | Mon 21.12 | step 22, step 23 |
-| Tue 22.12 | step 24, step 25, quota probe |
-| Wed 23.12 | real eval runs, step 26 |
-| Thu 24.12 | presentation prep, with Chen |
+| Tue 22.12 | step 24, step 25, real eval run 1 (it is also the quota probe) |
+| Wed 23.12 | real eval run 2, step 26 |
+| Thu 24.12 | presentation prep, with Chen; spare day for a run that was stopped |
 | Fri 25.12 | **presentation** |
 | after the grade | merge the chain into `main` in order; then steps 27, 28, 31 (29, 30 if time) |
 

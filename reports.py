@@ -5,6 +5,9 @@ apply) and .md (read by a person). It is the only thing kept after a run, and
 no model ever reads it back. Cards that need a human come first, then the
 ready ones. The report keeps the sha256 of the original file, so apply can
 refuse if the file changed since the review.
+
+The report also lists every finding with the pen_tester's verdict and reason. A
+false_positive gets no card, so this list is where the human sees what the model dismissed.
 """
 
 import hashlib
@@ -23,6 +26,8 @@ PROBLEMS = {
     "shell_injection": "קלט של משתמש מגיע לפקודת shell, ולכן קלט מתוחכם יכול להריץ פקודות אחרות.",
 }
 STATUS_ORDER = {"needs_you": 0, "ready": 1}
+# What the report keeps of each finding (state.Finding).
+FINDING_FIELDS = ("id", "line", "cwe", "rule", "verdict", "reason", "sources")
 FULL_PROOF = "attack test"
 PARTIAL_PROOF = "partial proof: no attack test"
 PARTIAL_NOTE = ("הוכחה חלקית: רק Bandit מצא את הממצא הזה, ואין לו טסט התקפה. הבדיקות מראות רק ש־Bandit"
@@ -87,7 +92,7 @@ def _look_here(status, attack_before, checks, verification, notes, partial=False
     return items
 
 
-def build_report(file_path, sha256, cards, not_done, stop_reason, status, model_requests, run_id=None):
+def build_report(file_path, sha256, findings, cards, not_done, stop_reason, status, model_requests, run_id=None):
     ordered = sorted(cards, key=lambda card: (STATUS_ORDER[card["status"]], card["id"]))
     return {
         "run_id": run_id,
@@ -95,6 +100,7 @@ def build_report(file_path, sha256, cards, not_done, stop_reason, status, model_
         "sha256": sha256,
         "created": datetime.now().isoformat(timespec="seconds"),
         "status": status,
+        "findings": [{key: finding.get(key) for key in FINDING_FIELDS} for finding in findings],
         "cards": ordered,
         "not_done": list(not_done),
         "stop_reason": stop_reason,
@@ -142,6 +148,8 @@ def render_markdown(report, json_path="<report .json>"):
     ]
     if report["stop_reason"]:
         lines.append(f"- הריצה נעצרה: {report['stop_reason']}")
+    if report["findings"]:
+        lines += [""] + _render_findings(report["findings"])
     for status, title in (("needs_you", "צריך אותך"), ("ready", "מוכן להחלה")):
         cards = [c for c in report["cards"] if c["status"] == status]
         lines += ["", f"## {title} ({len(cards)})"]
@@ -154,6 +162,22 @@ def render_markdown(report, json_path="<report .json>"):
         lines += ["", "## להחלה", "", "רק אחרי שקראת את הכרטיסים:", "",
                   "```", f"main.py apply {json_path} --ids {','.join(ready)}", "```"]
     return "\n".join(lines) + "\n"
+
+
+def _render_findings(findings):
+    """A table of every finding, so a false_positive (which has no card) is not hidden from the human."""
+    lines = [f"## כל הממצאים ({len(findings)})", "",
+             "ממצא שסומן false_positive לא מקבל כרטיס. כדאי לקרוא את הנימוק שלו.", "",
+             "| מזהה | שורה | CWE | חוק | verdict | נימוק ה־pen_tester |", "|---|---|---|---|---|---|"]
+    for f in findings:
+        cells = (f["id"], f["line"], f["cwe"], f["rule"], f["verdict"], f["reason"])
+        lines.append("| " + " | ".join(_cell(value) for value in cells) + " |")
+    return lines
+
+
+def _cell(value):
+    """One table cell. The reason is the model's text: a new line or a | must not break the table."""
+    return " ".join(str(value).split()).replace("|", "&#124;")
 
 
 def _render_card(card):

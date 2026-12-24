@@ -249,6 +249,40 @@ def test_review_of_a_clean_file_has_no_cards_and_exits_with_0(capsys):
     assert json.loads(capsys.readouterr().out)["status"] == "no_findings"
 
 
+def test_the_report_lists_every_finding_with_its_verdict_and_reason():
+    report = review(FakePenTester("sql_concat"), FakeDeveloper(GOOD_SQL), FakeTester(("approve", "")))
+
+    assert [(f["id"], f["line"], f["cwe"], f["verdict"]) for f in report["findings"]] == [
+        ("F1", 5, "CWE-798", "false_positive"), ("F2", 10, "CWE-89", "real"), ("F3", 18, "CWE-78", "false_positive")]
+    assert set(report["findings"][0]) == {"id", "line", "cwe", "rule", "verdict", "reason", "sources"}
+    assert [c["id"] for c in report["cards"]] == ["F2"]  # a false_positive still gets no card
+    md = render_markdown(report)
+    assert "## כל הממצאים (3)" in md
+    assert "| F1 | 5 | CWE-798 | hardcoded_secret | false_positive | test |" in md
+
+
+def test_findings_that_are_all_false_positive_give_complete_and_not_no_findings():
+    report = review(FakePenTester(), FakeDeveloper(), FakeTester(), file_path="samples/context_far.py")
+
+    assert report["status"] == "complete" and report["cards"] == []
+    assert [f["verdict"] for f in report["findings"]] == ["false_positive"]
+
+
+def test_a_reason_cannot_break_the_findings_table():
+    report = review(FakePenTester(), FakeDeveloper(), FakeTester(), file_path="samples/context_far.py")
+    report["findings"][0]["reason"] = "safe |\n| F9 | 1 | fake row"
+
+    rows = [line for line in render_markdown(report).splitlines() if line.startswith("| F")]
+    assert len(rows) == 1 and rows[0].count("|") == 7
+
+
+def test_a_file_that_was_not_scanned_has_no_findings_table():
+    report = review(ScriptedPenTesterModel(), FakeDeveloper(), FakeTester(), file_path="samples/syntax_error.py")
+
+    assert report["status"] == "error" and report["findings"] == []
+    assert "כל הממצאים" not in render_markdown(report)
+
+
 def test_review_trace_prints_graph_nodes_and_agent_steps(capsys):
     main(["review", "samples/login.py", "--trace"])
     err = capsys.readouterr().err

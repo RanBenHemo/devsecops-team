@@ -243,7 +243,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 אפשר להוסיף `OPENROUTER_MODEL=<model id>` כדי לבחור מודל אחר (ברירת המחדל: `nvidia/nemotron-3-ultra-550b-a55b:free`). מודלים חינמיים ב־OpenRouter נעלמים מדי פעם, ואז מקבלים 404 וצריך לבחור מודל אחר.
 אם גם המודל הזה מחזיר 404, מודל הגיבוי הוא `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free` (הוא עבד בבדיקה ב־1.12.2026).
-בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום.
+בשכבה החינמית של OpenRouter יש בערך 50 בקשות ליום. גם בקשות שנכשלו נספרות, והיום הוא לפי שעון UTC.
 
 ### ריצת הצוות (`review`) והחלה (`apply`)
 
@@ -269,6 +269,8 @@ OPENROUTER_API_KEY=המפתח-שלכם
 - ה־diff והבדיקות.
 - הניסיונות שנכשלו, ומה כדאי לבדוק.
 
+לפני הכרטיסים יש טבלה של כל הממצאים, עם ה־verdict והנימוק של pen_tester. ממצא `false_positive` לא מקבל כרטיס, ולכן הוא מופיע רק שם.
+
 רק אדם מחיל תיקונים, ורק אחרי שקרא את הכרטיסים:
 
 ```
@@ -290,7 +292,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ### סוכן יחיד (`--team single`)
 
 אותו pipeline עם סוכן אחד, מודל אחד ולולאה אחת, בלי גרף: baseline להשוואה וגרסת גיבוי (המלצת המרצה).
-אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות. בינתיים יש לו רק מודל מדומה:
+אותן בדיקות, אותם כרטיסים ואותו דוח, ולכן `apply` עובד גם על הדוח שלו. ברירת המחדל נשארת הצוות.
 
 ```
 # Windows
@@ -298,6 +300,17 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 # macOS / Linux
 .venv/bin/python main.py review samples/login.py --team single --model scripted
+```
+
+עם מודל אמיתי (`--model llm`), הסוכן היחיד משתמש במודל אחד וב־prompt אחד לכל השלבים (`models/llm_solo.py`).
+ברירת המחדל היא Groq עם `openai/gpt-oss-120b`, ולכן צריך `GROQ_API_KEY`. אפשר להחליף ב־`.env` עם `SOLO_PROVIDER` (‏`groq`, ‏`gemini` או `openrouter`) ו־`SOLO_MODEL`:
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --team single --model llm
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --team single --model llm
 ```
 
 ההשוואה בין הצוות לסוכן היחיד על login.py (מודל מדומה, 3 ריצות לכל אחד) נכתבת ל־`docs/team_vs_single.json`:
@@ -324,7 +337,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 אם קריאה למודל נכשלת ב־timeout או בסטטוס זמני (429, 500, 502, 503, 504), האפליקציה מנסה שוב עד פעמיים:
 אחרי 2 שניות ואחרי 6 שניות. אם השרת שולח `Retry-After` בשניות, היא מחכה לפיו (עד 20 שניות).
 שגיאות כמו 400/401/403/404 לא חוזרות על עצמן. ל־Gemini יש גם מרווח של 4 שניות לפחות בין בקשות
-(`MIN_REQUEST_INTERVAL` ב־`config.py`). כל ניסיון חוזר נרשם ב־trace (מספר הניסיון והסטטוס בלבד).
+(`MIN_REQUEST_INTERVAL` ב־`config.py`). ב־Groq ההמתנה היא לפי מספר הטוקנים (`TOKENS_PER_MINUTE`), כי המסלול החינמי מרשה 8,000 טוקנים בדקה. במסלול בתשלום אפשר להעלות את המספר. כל ניסיון חוזר נרשם ב־trace (מספר הניסיון והסטטוס בלבד).
 
 ## שחזור ה־traces (Reproduce the traces)
 
@@ -386,6 +399,26 @@ OPENROUTER_API_KEY=המפתח-שלכם
 ```
 
 התוצאות של הריצה האמיתית מופיעות ב־`docs/ARCHITECTURE.md`, סעיף 1ד.
+
+## הערכה (`eval/run_eval.py`)
+
+מריץ את `review` על 13 המקרים של `eval/cases.json`, לצוות ולסוכן היחיד, ומשווה כל תוצאה לתוצאה הצפויה.
+לכל צוות נכתב קובץ `eval/results-<model>-<team>-<תאריך>-<שעה>.json`, ובסוף מודפסת טבלה קצרה.
+
+```
+# Windows
+.venv\Scripts\python.exe eval/run_eval.py --model scripted
+.venv\Scripts\python.exe eval/run_eval.py --model llm --team both
+
+# macOS / Linux
+.venv/bin/python eval/run_eval.py --model scripted
+.venv/bin/python eval/run_eval.py --model llm --team both
+```
+
+- ‏`--model scripted` לא צריך מפתח ולא שולח בקשות. הוא בודק את ה־pipeline, לא את שיקול הדעת של מודל. שני מקרים (`context_far.py` ו־`shell_near_constant.py`) צפויים להיכשל בו.
+- ‏`--model llm` שולח בקשות אמיתיות. ריצה אחת של הצוות צפויה לשלוח כ־39 בקשות ל־OpenRouter, ולכן מריצים את הצוות פעם אחת ביום (UTC). הסוכן היחיד עובד עם Groq, ויכול לרוץ באותו יום.
+- אם כבר שלחתם היום בקשות ל־OpenRouter, הורידו אותן מ־`--max-requests` (ברירת מחדל 45). כשהתקרה או המכסה נגמרות, הקובץ נשאר `INCOMPLETE` ואין לו מדד הצלחה.
+- **מדד ההצלחה:** לפחות 90% מהמקרים (12 מתוך 13) בכל ריצה של מודל אמיתי, וכל ריצה לבד.
 
 ## הרצת הטסטים
 
