@@ -238,7 +238,7 @@ def test_review_never_changes_samples_and_writes_both_report_files(capsys):
     assert snapshot(SAMPLES) == before
     assert output["report_files"]["json"].endswith(".json") and output["report_files"]["md"].endswith(".md")
     folder = config.REPORTS_DIR  # the tests' private reports folder (conftest.py)
-    assert sorted(p.suffix for p in folder.iterdir()) == [".json", ".md"]
+    assert sorted(p.suffix for p in folder.iterdir()) == [".json", ".md", ".sarif"]
     md = next(folder.glob("*.md")).read_text(encoding="utf-8")
     assert md.index("צריך אותך") < md.index("מוכן להחלה")
     assert "--ids F1" in md

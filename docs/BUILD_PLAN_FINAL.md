@@ -203,7 +203,7 @@ each 10–30 lines, one intended weakness or one intended false positive:
   takes three days. Its tokens (an estimate: 227,000 to 274,000) are also more than the 200,000 of
   one day, so it does not fit in one day even without a team run.
 
-### Step 28 · `step28-sarif` — owner Ran, after step 26b
+### Step 28 · `step28-sarif` — owner Ran, after step 26b — built 22.12
 
 - Output only: no decision, status or exit code changes.
 - `reports.py` also writes `reports/<name>.sarif` (SARIF 2.1.0): `ruleId` = CWE and rule,

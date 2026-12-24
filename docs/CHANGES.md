@@ -85,6 +85,12 @@
 | 43 | **ריצת הערכה של הסוכן היחיד יכולה להימשך כמה ימים** (`--max-solo-requests` ו־`--resume` ב־`eval/run_eval.py`). מקרה שהסתיים לא רץ שוב, גם אם נכשל, ולכל מקרה רשום מתי הוא רץ. | ריצה אחת שלו צפויה לשלוח כ־117 בקשות, ו־Groq מרשה 100 ביום במסלול החינמי. ריצת הצוות הראשונה השתמשה ב־38 מהן. |
 | 44 | **לסוכן היחיד יש מגבלת זמן משלו ב־`review`:** 1,800 שניות (`SOLO_REVIEW_DEADLINE_SECONDS`). של הצוות נשארה 600. | כל הבקשות שלו הולכות ל־Groq, וההמתנה לפי טוקנים מאטה אותו לכ־27 שניות לבקשה, לפי האומדן. ‏`bandit_cases.py` צפוי לקחת כ־15 דקות, ו־`login.py` עם 3 ניסיונות לכל ממצא כ־26. |
 
+## שינויים בשלב 28 (דוח SARIF)
+
+| # | מה השתנה | למה |
+|---|---|---|
+| 45 | **`review` כותב גם קובץ `.sarif`** (`build_sarif` ב־`reports.py`): אותם ממצאים בפורמט SARIF 2.1.0, עם ה־verdict וסטטוס הכרטיס. ממצא `false_positive` מסומן כמושתק (`suppressions`), וריצה שנכשלה או נעצרה מסומנת ב־`executionSuccessful: false`. שום החלטה, סטטוס או קוד יציאה לא השתנו. | זה פורמט סטנדרטי לממצאי אבטחה, שגם GitHub code scanning קורא. מקורות: [התקן של OASIS](https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html) ו[התיעוד של GitHub](https://docs.github.com/en/code-security/code-scanning/integrating-with-code-scanning/sarif-support-for-code-scanning). ‏GitHub לא תומך ב־`suppressions` ([codeql-action#1230](https://github.com/github/codeql-action/issues/1230)), ולכן שם ממצא מושתק ייראה פתוח. לא העלינו קובץ ל־GitHub. |
+
 ## המלצות המרצה
 
 המרצה אישר את ההצעה ב־15.11.2026 ונתן שלוש המלצות.
