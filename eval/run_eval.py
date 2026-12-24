@@ -17,6 +17,14 @@ OpenRouter's free tier allows about 50 requests per UTC day, and failed requests
 expected number of requests is checked against --max-requests before the first request and again
 before every case. A team that runs out, or gets a 429 from its provider, stops: its file says
 INCOMPLETE, and that run has no success metric.
+
+One run of the single agent does not fit in one day of Groq's free plan, so it can be split:
+
+    ... eval/run_eval.py --model llm --team single --max-solo-requests 55
+    ... eval/run_eval.py --model llm --team single --max-solo-requests 55 --resume eval/results-llm-single-<...>.json
+
+--resume keeps every case that finished, also a failed one, so no result is ever replaced by a
+better one. Only a case that the provider's limit stopped runs again.
 """
 
 import argparse
@@ -24,6 +32,7 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -49,6 +58,8 @@ LIMITED_PROVIDER = "openrouter"
 OUT_OF_QUOTA = "(429)"  # how a rate limit looks in a report's stop_reason: "tester: http_error (429)"
 NOTES = {"scripted": "SCRIPTED: no model was asked. This checks the pipeline, not the judgment of a real model.",
          "llm": "REAL-MODEL RUN: real providers answered, so another run can give other results."}
+# What must be the same on every day of one run. Otherwise it would mix results of two different things.
+SAME_ON_RESUME = ("team", "model", "model_names", "cases_sha256", "samples_sha256", "runs_requested")
 
 
 # ---------- one case ----------
@@ -197,6 +208,16 @@ def review(file_path, team, model):
     return report if isinstance(report, dict) and "cards" in report else None
 
 
+def code_version():
+    """The git commit that runs now, with "-dirty" if a tracked file was changed. None without git."""
+    try:
+        done = subprocess.run(["git", "describe", "--always", "--dirty", "--exclude=*"], cwd=ROOT,
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() or None
+
+
 class TeamResults:
     """The runs of one team, and its result file. The file is written after every case, so a
     stopped evaluation keeps what it has; it says INCOMPLETE until the last run is done."""
@@ -206,6 +227,8 @@ class TeamResults:
         self.providers = providers_of(team) if model == "llm" else {}
         self.stopped = False
         self.path = Path(folder) / f"results-{model}-{team}-{started:%Y%m%d-%H%M%S}.json"
+        # One entry per command that worked on this file: a run that was resumed has more than one.
+        day = {"started": started.isoformat(timespec="seconds"), "commit": code_version()}
         self.data = {
             "note": NOTES[model],
             "state": "INCOMPLETE",
@@ -218,9 +241,40 @@ class TeamResults:
             "cases_file": Path(cases_file).name,  # never a full path: the result file goes into git
             # Of the content, not the bytes: git gives the file other line endings on Windows and on Linux.
             "cases_sha256": hashlib.sha256(json.dumps(cases, sort_keys=True).encode("utf-8")).hexdigest(),
+            "samples_sha256": {case["file"]: file_sha256(config.PROJECT_ROOT / case["file"]) for case in cases},
+            "review_deadline_seconds": (config.SOLO_REVIEW_DEADLINE_SECONDS if team == "single"
+                                        else config.REVIEW_DEADLINE_SECONDS),
             "runs_requested": runs,
+            "days": [day],
             "runs": [],
         }
+
+    def resume(self, path):
+        """Continue the unfinished run of an earlier result file, in that same file.
+        Returns why this is not possible, or None. Nothing is written before the next case."""
+        try:
+            old = json.loads(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "not a readable result file"
+        if not isinstance(old, dict) or old.get("state") != "INCOMPLETE":
+            return "its state is not INCOMPLETE"
+        changed = [key for key in SAME_ON_RESUME if old.get(key) != self.data[key]]
+        if changed:
+            return f"not the same as in that run: {', '.join(changed)}"
+        for run in old["runs"]:
+            stopped = [r for r in run["cases"] if r["matched"] is None]
+            run["cases"] = [r for r in run["cases"] if r["matched"] is not None]
+            run["interrupted"] = run.get("interrupted", []) + stopped  # they run again, but stay on record
+        old["days"] += self.data["days"]
+        old["stopped_because"] = "not finished"
+        self.path, self.data = Path(path), old
+        return None
+
+    def todo(self, run):
+        """The cases of this run that have no result yet."""
+        runs = self.data["runs"]
+        done = {r["file"] for r in runs[run - 1]["cases"]} if len(runs) >= run else set()
+        return [case for case in self.cases if case["file"] not in done]
 
     def add(self, run, result):
         if len(self.data["runs"]) < run:
@@ -247,18 +301,20 @@ class TeamResults:
 
 def evaluate(case, team, model, run_review):
     """One case for one team: run the review and judge its report."""
+    day = datetime.now().astimezone().isoformat(timespec="seconds")
     start = time.perf_counter()
     report = run_review(case["file"], team, model)
     seconds = round(time.perf_counter() - start, 2)
     expected = {key[len("expected_"):]: case[key] for key in case if key.startswith("expected_")}
     if report is None:
-        return {"file": case["file"], "matched": False, "differences": ["the review gave no report"],
+        return {"file": case["file"], "ran": day, "matched": False, "differences": ["the review gave no report"],
                 "expected": expected, "got": None, "requests": None, "seconds": seconds, "report_file": None}
     got = result_of(report)
     found = differences(case, got)
     out_of_quota = model == "llm" and OUT_OF_QUOTA in (got["stop_reason"] or "")
     return {
         "file": case["file"],
+        "ran": day,
         # The provider refused, so the case says nothing about the agents: neither matched nor failed.
         "matched": None if out_of_quota else not found,
         "differences": found,
@@ -270,15 +326,19 @@ def evaluate(case, team, model, run_review):
     }
 
 
-def run_all(all_results, cases, runs, max_requests, run_review):
+def run_all(all_results, cases, runs, max_requests, run_review, max_solo_requests=None):
     """Every case for every team, in turns. Returns False if a sample file changed."""
     sent = 0  # requests to the limited provider, by every team of this evaluation
+    solo_sent = 0  # requests of the single agent today, to any provider
     for run in range(1, runs + 1):
         for index, case in enumerate(cases):
             order = all_results if (run + index) % 2 else all_results[::-1]
             for results in order:
-                if results.stopped:
+                if results.stopped or case not in results.todo(run):  # done on an earlier day
                     continue
+                solo_needed = sum(estimate([case], "single").values()) if results.team == "single" else 0
+                if solo_needed and max_solo_requests is not None and solo_sent + solo_needed > max_solo_requests:
+                    continue  # left for another day; a smaller case may still fit today
                 limited = LIMITED_PROVIDER in results.providers.values()  # never for a scripted run
                 needed = estimate([case], results.team)[LIMITED_PROVIDER] if limited else 0
                 if limited and sent + needed > max_requests:
@@ -293,6 +353,8 @@ def run_all(all_results, cases, runs, max_requests, run_review):
                 else:
                     sent += sum(count for agent, count in result["requests"].items()
                                 if results.providers.get(agent) == LIMITED_PROVIDER)
+                if results.team == "single":
+                    solo_sent += solo_needed if result["requests"] is None else sum(result["requests"].values())
                 results.add(run, result)
                 word = {True: "match", False: "NO MATCH", None: "stopped"}[result["matched"]]
                 print(f"run {run} {results.team:6} {case['file']:32} {word:9} {result['seconds']}s", flush=True)
@@ -303,6 +365,10 @@ def run_all(all_results, cases, runs, max_requests, run_review):
                 if result["matched"] is None:
                     results.stop(f"{case['file']}: {result['got']['stop_reason']}")
     for results in all_results:
+        left = [case["file"] for case in results.todo(runs)]
+        if left and not results.stopped:
+            results.stop(f"{solo_sent} requests sent today, --max-solo-requests is {max_solo_requests}. "
+                         f"Left for another day: {', '.join(left)}")
         if not results.stopped:
             results.finish()
     return True
@@ -338,9 +404,17 @@ def main(argv=None, run_review=review, folder=ROOT / "eval"):
     parser.add_argument("--cases", default=str(ROOT / "eval" / "cases.json"))
     parser.add_argument("--max-requests", type=int, default=45,
                         help="stop before sending more than about this many requests to OpenRouter (default: 45)")
+    parser.add_argument("--max-solo-requests", type=int,
+                        help="the single agent's requests today: a case that does not fit is left for another day")
+    parser.add_argument("--resume", metavar="PATH",
+                        help="continue an INCOMPLETE result file of the single agent; finished cases are kept")
     args = parser.parse_args(argv)
     if args.runs < 1:
         parser.error("--runs must be 1 or more")
+    if args.resume and args.team != "single":
+        parser.error("--resume works with --team single only")
+    if args.runs > 1 and (args.resume or args.max_solo_requests is not None):
+        parser.error("--resume and --max-solo-requests work with one run (--runs 1)")
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8"))
     teams = TEAMS if args.team == "both" else (args.team,)
 
@@ -355,9 +429,30 @@ def main(argv=None, run_review=review, folder=ROOT / "eval"):
         if missing:
             print(f"error: missing in .env: {', '.join(missing)}. Nothing was sent.", file=sys.stderr)
             return 2
+
+    started = datetime.now().astimezone()
+    all_results = [TeamResults(team, args.model, cases, args.cases, args.runs, started, folder) for team in teams]
+    if args.resume:
+        [results] = all_results
+        problem = results.resume(args.resume)
+        if problem:
+            print(f"error: cannot resume {args.resume}: {problem}. Nothing was sent.", file=sys.stderr)
+            return 2
+        print(f"resuming {results.path.name}: {len(cases) - len(results.todo(1))} finished cases are kept, "
+              f"{len(results.todo(1))} are left")
+    if "single" in teams and args.max_solo_requests is not None:
+        left = all_results[-1].todo(1)
+        biggest = max(((sum(estimate([case], "single").values()), case["file"]) for case in left),
+                      default=(0, None))
+        if biggest[0] > args.max_solo_requests:
+            print(f"error: {biggest[1]} needs about {biggest[0]} requests, more than --max-solo-requests "
+                  f"{args.max_solo_requests}, so it could never run. Nothing was sent.", file=sys.stderr)
+            return 2
+
+    if args.model == "llm":
         expected = Counter()
-        for team in teams:
-            one_run = estimate(cases, team)
+        for team, results in zip(teams, all_results):
+            one_run = estimate(results.todo(1), team)
             print(f"expected requests, {team}, {args.runs} run(s): "
                   + ", ".join(f"{name} {count * args.runs}" for name, count in sorted(one_run.items()) if count))
             expected.update({name: count * args.runs for name, count in one_run.items()})
@@ -368,9 +463,7 @@ def main(argv=None, run_review=review, folder=ROOT / "eval"):
                   f"--max-requests {args.max_requests}. Nothing was sent.", file=sys.stderr)
             return 2
 
-    started = datetime.now().astimezone()
-    all_results = [TeamResults(team, args.model, cases, args.cases, args.runs, started, folder) for team in teams]
-    unchanged = run_all(all_results, cases, args.runs, args.max_requests, run_review)
+    unchanged = run_all(all_results, cases, args.runs, args.max_requests, run_review, args.max_solo_requests)
     print_table(all_results)
     return 0 if unchanged and not any(results.stopped for results in all_results) else 2
 

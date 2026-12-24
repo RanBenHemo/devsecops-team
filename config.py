@@ -43,6 +43,10 @@ HTTP_TIMEOUT = 30
 RUN_DEADLINE_SECONDS = 300
 # The team run (main.py review) may take longer: up to 3 attempts per finding.
 REVIEW_DEADLINE_SECONDS = 600
+# The single agent (--team single) sends every request to one provider, so the token pacing below
+# slows it down: about 27 seconds per request on Groq. bandit_cases.py takes about 33 requests
+# (15 minutes), and login.py with 3 attempts per finding about 57 (26 minutes).
+SOLO_REVIEW_DEADLINE_SECONDS = 1800
 
 # When main.py review has no usable file, the graph asks the human (interrupt) at most this
 # many times in one run. After that the run ends in a controlled way, with an error report.

@@ -1,4 +1,4 @@
-"""eval/run_eval.py (step 25): matching, counting, totals and the request guard.
+"""eval/run_eval.py (steps 25 and 26b): matching, counting, totals, the request guard and resume.
 
 Most tests use hand-made reports. Only one runs the real scripted review, on three small cases.
 No test asks a real model: the "llm" tests pass a fake review function.
@@ -10,6 +10,7 @@ import sys
 import pytest
 
 import config
+import main as app
 import models.llm_adapter
 
 sys.path.insert(0, str(config.PROJECT_ROOT / "eval"))
@@ -277,6 +278,152 @@ def test_a_changed_sample_fails_the_evaluation(tmp_path, monkeypatch):
 
     assert code == 2 and data["state"] == "INCOMPLETE"
     assert data["stopped_because"] == "samples/clean.py changed during the evaluation"
+
+
+# ---------- one run of the single agent on more than one day (step 26b) ----------
+
+SOLO = ("--team", "single")
+
+
+def usual_requests(case, team):
+    """A perfect review that sends exactly the expected number of requests."""
+    return perfect_report(case, team, requests={"solo": sum(run_eval.estimate([case], "single").values())})
+
+
+def result_file(folder):
+    [path] = folder.glob("results-llm-single-*.json")
+    return path
+
+
+def test_a_case_that_does_not_fit_today_is_left_and_a_smaller_one_runs(llm, capsys):
+    code, files, made = llm(*SOLO, "--max-solo-requests", "55", answer=usual_requests)
+    data = files["single"]
+
+    # login 21 and injection 9 are 30. bandit_cases (33) does not fit, the small ones after it do.
+    names = [path[len("samples/"):-len(".py")] for path, _ in made]
+    assert names == ["login", "injection", "clean", "context_far", "sql_fstring", "sql_safe_param",
+                     "secret_env", "shell_list_args"]
+    assert code == 2 and data["state"] == "INCOMPLETE" and data["runs"][0]["totals"]["target_met"] is None
+    assert data["stopped_because"].startswith("54 requests sent today, --max-solo-requests is 55. Left for another day: ")
+    assert "samples/bandit_cases.py" in data["stopped_because"]
+    assert "INCOMPLETE, no success metric" in capsys.readouterr().out
+
+
+def test_a_run_continues_on_other_days_and_every_case_runs_once(llm, tmp_path):
+    llm(*SOLO, "--max-solo-requests", "55", answer=usual_requests)
+    path, days = result_file(tmp_path), 1
+    made_later = []
+    while json.loads(path.read_text(encoding="utf-8"))["state"] == "INCOMPLETE" and days < 10:
+        code, files, made = llm(*SOLO, "--max-solo-requests", "55", "--resume", str(path), answer=usual_requests)
+        made_later += made
+        days += 1
+    data = files["single"]
+    cases = data["runs"][0]["cases"]
+
+    assert code == 0 and days == 3 and len(data["days"]) == 3  # 117 requests, at most 55 a day
+    assert sorted(r["file"] for r in cases) == sorted(case["file"] for case in CASES) and len(made_later) == 5
+    assert data["stopped_because"] is None and data["runs"][0]["complete"] is True
+    assert data["runs"][0]["totals"]["cases_matched"] == 13 and data["runs"][0]["totals"]["target_met"] is True
+    assert result_file(tmp_path) == path  # still one file for one run
+
+
+def test_each_case_says_when_it_ran_and_a_resume_does_not_change_it(llm, tmp_path):
+    llm(*SOLO, "--max-solo-requests", "55", answer=usual_requests)
+    path = result_file(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for case in data["runs"][0]["cases"]:
+        case["ran"] = "2026-12-23T18:00:00+02:00"
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    code, files, made = llm(*SOLO, "--resume", str(path), answer=usual_requests)
+    ran = {r["file"]: r["ran"] for r in files["single"]["runs"][0]["cases"]}
+
+    assert code == 0 and ran["samples/login.py"] == "2026-12-23T18:00:00+02:00"
+    assert ran["samples/bandit_cases.py"] != "2026-12-23T18:00:00+02:00"
+    assert all(day["started"] and "commit" in day for day in files["single"]["days"])
+
+
+def test_a_failed_case_is_kept_and_only_the_case_with_a_429_runs_again(llm, tmp_path):
+    def first_day(case, team):
+        if case["file"] == "samples/login.py":  # a wrong answer: a real result, although a bad one
+            return {**usual_requests(case, team), "findings": []}
+        return {**perfect_report(case, team, requests={"solo": 4}), "status": "partial",
+                "stop_reason": "solo: http_error (429)"}
+
+    code, files, made = llm(*SOLO, answer=first_day)
+    assert code == 2 and len(made) == 2 and files["single"]["state"] == "INCOMPLETE"
+
+    code, files, made = llm(*SOLO, "--resume", str(result_file(tmp_path)), answer=usual_requests)
+    run = files["single"]["runs"][0]
+
+    assert code == 0 and "samples/login.py" not in [path for path, _ in made] and len(made) == 12
+    assert run["cases"][0]["file"] == "samples/login.py" and run["cases"][0]["matched"] is False
+    assert run["totals"]["cases_matched"] == 12
+    [interrupted] = run["interrupted"]  # the stopped attempt and its requests stay on record
+    assert interrupted["file"] == "samples/injection.py" and interrupted["requests"] == {"solo": 4}
+
+
+@pytest.mark.parametrize("change, reason", [
+    ({"state": "COMPLETE"}, "its state is not INCOMPLETE"),
+    ({"cases_sha256": "other"}, "cases_sha256"),
+    ({"model_names": {"solo": "groq: another-model"}}, "model_names"),
+    ({"samples_sha256": {"samples/login.py": "other"}}, "samples_sha256"),
+    ({"team": "team"}, "team"),
+])
+def test_a_run_that_would_mix_two_things_is_not_resumed(llm, tmp_path, capsys, change, reason):
+    llm(*SOLO, "--max-solo-requests", "55", answer=usual_requests)
+    path = result_file(tmp_path)
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), **change}), encoding="utf-8")
+    before = path.read_bytes()
+
+    code, files, made = llm(*SOLO, "--resume", str(path), answer=usual_requests)
+
+    assert (code, made) == (2, []) and path.read_bytes() == before
+    error = capsys.readouterr().err
+    assert reason in error and "Nothing was sent" in error
+
+
+def test_a_missing_file_is_not_resumed(llm, tmp_path, capsys):
+    code, files, made = llm(*SOLO, "--resume", str(tmp_path / "no.json"))
+
+    assert (code, files, made) == (2, {}, []) and "not a readable result file" in capsys.readouterr().err
+
+
+def test_a_cap_that_is_too_small_for_a_case_is_refused(llm, capsys):
+    code, files, made = llm(*SOLO, "--max-solo-requests", "30")
+
+    assert (code, files, made) == (2, {}, [])
+    assert "samples/bandit_cases.py needs about 33 requests" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flags", [("--team", "team", "--resume", "x.json"), ("--team", "both", "--resume", "x.json"),
+                                   (*SOLO, "--runs", "2", "--max-solo-requests", "55")])
+def test_resume_is_only_for_one_run_of_the_single_agent(llm, flags):
+    with pytest.raises(SystemExit):
+        llm(*flags)
+
+
+def test_the_cap_of_the_single_agent_does_not_touch_the_team(llm):
+    code, files, made = llm("--team", "both", "--max-solo-requests", "55", answer=usual_requests)
+
+    assert files["team"]["state"] == "COMPLETE" and len([1 for _, team in made if team == "team"]) == 13
+    assert files["single"]["state"] == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("team, seconds", [("team", 600), ("single", 1800)])
+def test_only_the_single_agent_gets_the_longer_deadline(monkeypatch, capsys, team, seconds):
+    made = []
+
+    class RecordedDeadline(app.Deadline):
+        def __init__(self, seconds):
+            made.append(seconds)
+            super().__init__(seconds)
+
+    monkeypatch.setattr(app, "Deadline", RecordedDeadline)
+
+    app.main(["review", "samples/clean.py", "--team", team])
+
+    assert made == [seconds]
 
 
 # ---------- the real scripted review ----------
