@@ -320,6 +320,122 @@ def test_the_docs_have_the_mermaid_of_the_subgraph():
     assert mermaid.strip() in docs
 
 
+# ---------- a question the application does not pass on (step 32) ----------
+
+CLEAN = "samples/clean.py"
+CLEAN_FINAL = {"kind": "final", "text": "done", "report": {"findings": []}}  # the tools find nothing in it
+
+
+def question(text="Please provide the Bandit scan results.", **more):
+    return {"kind": "clarify", "text": text, **more}
+
+
+def bandit(file_path=CLEAN):
+    return {"kind": "tool", "name": "run_bandit", "args": {"file_path": file_path}}
+
+
+def scan(*actions, file_path=CLEAN):
+    return PenTester(PlanModel(*actions)).review(file_path)
+
+
+@pytest.mark.parametrize("actions, missing, call, nodes", [
+    ((question(), analyze(CLEAN), bandit(), CLEAN_FINAL), "analyze_code and run_bandit", "analyze_code",
+     ["decide", "decide", "execute", "decide", "execute", "decide", "finish"]),
+    ((analyze(CLEAN), question(), bandit(), CLEAN_FINAL), "run_bandit", "run_bandit",
+     ["decide", "execute", "decide", "decide", "execute", "decide", "finish"]),
+], ids=["before any tool", "after one tool"])
+def test_a_question_asked_while_a_tool_is_missing_is_refused_and_the_run_goes_on(actions, missing, call, nodes):
+    run = scan(*actions)
+
+    assert (run["status"], run["result"]["status"]) == ("final", "no_findings")
+    # The refused question costs its step: with both tools and the final it is the whole budget.
+    assert [entry["step"] for entry in run["trace"]] == [1, 2, 3, 4] and config.MAX_STEPS == 4
+    [refused] = [entry for entry in run["trace"] if entry["action"]["kind"] == "clarify"]
+    assert refused["decision"] == "rejected: question_refused"
+    assert refused["observation"] == {"ok": False, "error": "question_refused", "message": (
+        f"This question was not sent to the human. {missing} did not run on {CLEAN} yet, "
+        f"and only the application can run a tool. Call {call} on {CLEAN} now.")}
+    state = {"file_path": CLEAN, "actions": [], "observations": []}
+    assert nodes_of(PenTester(PlanModel(*actions)), state) == nodes
+
+
+def test_the_model_sees_the_refusal_and_on_step_reports_it_once():
+    recorder = Recorder()
+    recorder.watch(PenTester(PlanModel(question(), analyze(CLEAN), bandit(), CLEAN_FINAL))).review(CLEAN)
+
+    second_view = [event for event in recorder.events if event[0] == "decide"][1][3]
+    assert second_view["actions"] == [question()]
+    assert second_view["observations"][0]["error"] == "question_refused"
+    steps = [event[3] for event in recorder.events if event[0] == "step"]
+    assert [entry["step"] for entry in steps] == [1, 2, 3, 4]
+
+
+def test_a_second_question_ends_the_run_as_clarify():
+    run = scan(question("first"), question("second"))
+
+    assert (run["status"], run["result"]) == ("clarify", "second")
+    assert [entry.get("decision") for entry in run["trace"]] == ["rejected: question_refused", None]
+
+
+def test_a_question_after_both_tools_goes_to_the_human():
+    run = scan(analyze(CLEAN), bandit(), question("Is this file used?"))
+
+    assert (run["status"], run["result"]) == ("clarify", "Is this file used?")
+    assert "decision" not in run["trace"][-1]
+
+
+def test_a_tool_that_ran_on_another_file_is_still_missing():
+    run = scan(analyze(CLEAN), bandit("samples/login.py"), question(), bandit())
+
+    assert run["trace"][2]["decision"] == "rejected: question_refused"
+    assert "run_bandit did not run on samples/clean.py yet" in run["trace"][2]["observation"]["message"]
+
+
+def test_a_question_that_carries_a_tool_call_does_not_count_as_a_tool_that_ran():
+    # Without the check of the kind, this refusal would look like the result of run_bandit.
+    hidden_call = question(name="run_bandit", args={"file_path": CLEAN})
+
+    run = scan(analyze(CLEAN), hidden_call, CLEAN_FINAL)
+    assert run["status"] == "invalid_action"
+    assert run["result"] == "final before running both tools on the file (missing: run_bandit)"
+
+    run = scan(analyze(CLEAN), hidden_call, bandit(), CLEAN_FINAL)  # the real call still runs
+    assert (run["status"], run["result"]["status"]) == ("final", "no_findings")
+    assert run["trace"][2]["decision"] == "executed"
+
+
+def test_a_refused_question_and_a_retry_together_use_up_the_budget(monkeypatch):
+    calls = []
+    real = registry.FUNCTIONS["analyze_code"]
+
+    def flaky(**args):
+        calls.append(1)
+        if len(calls) == 1:
+            raise ToolError("timeout")
+        return real(**args)
+
+    monkeypatch.setitem(registry.FUNCTIONS, "analyze_code", flaky)
+    run = scan(question(), analyze(CLEAN), bandit(), CLEAN_FINAL)
+
+    assert run["status"] == "budget_exhausted"  # a known limit: no step is left for the final
+
+
+@pytest.mark.parametrize("agent", [BaseAgent("pen_tester", PlanModel(question())), Developer(PlanModel(question())),
+                                   Tester(PlanModel(question()))], ids=["base", "developer", "tester"])
+def test_the_other_agents_questions_still_end_the_run(agent):
+    run = agent.run({"file_path": CLEAN, "finding": {"id": "F1"}, "actions": [], "observations": []})
+
+    assert run["status"] == "clarify"
+
+
+def test_a_team_review_is_not_stopped_by_one_refused_question():
+    pen_tester = PenTester(PlanModel(question(), analyze(CLEAN), bandit(), CLEAN_FINAL))
+    team = (pen_tester, Developer(ScriptedDeveloperModel()), Tester(ScriptedTesterModel()))
+    report = Orchestrator(*team, Deadline(600)).review(CLEAN)["final_report"]
+
+    assert (report["status"], report["stop_reason"]) == ("no_findings", None)
+
+
 # ---------- the budget ----------
 
 @pytest.mark.parametrize("max_steps", [1, 5])

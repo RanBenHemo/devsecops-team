@@ -39,6 +39,7 @@
 | pen_tester | Groq | `openai/gpt-oss-120b` | כן: השוואת ההקשר (6 ריצות) ו־`docs/traces/normal_run_llm.json`, ‏1.12.2026 |
 | developer | Gemini | `gemini-3.1-flash-lite` | כן: `normal_run_llm.json`, ‏1.12.2026 |
 | tester | OpenRouter | `nvidia/nemotron-3-ultra-550b-a55b:free` | כן: `normal_run_llm.json`, ‏1.12.2026 |
+| tester, משלב 32 | OpenRouter | `nvidia/nemotron-3.5-lightning:free` (הקודם מחזיר 404 מ־24.12.2026) | כן: `eval/results-llm-team-20261225-001814.json`, ‏25.12.2026 |
 
 </div>
 

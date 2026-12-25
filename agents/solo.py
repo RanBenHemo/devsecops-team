@@ -5,7 +5,7 @@ agent on login.py, as the comparison baseline and as a backup version.
 
 It is the same loop (agents/base_agent.py) and the same rules as the team. The
 class takes the check functions of the three agents as they are (it inherits
-them), and the phase of each run picks which one checks the model's final:
+them), and the phase of each run picks which one checks the model's final and question:
   scan    PenTester rules: both scanners first, no added or dropped findings
   fix     Developer rules: near the finding line, never the same change, the
           application makes the diff with make_diff
@@ -32,6 +32,9 @@ class SoloAgent(PenTester, Developer, Tester):
 
     def check_final(self, action, state):
         return ROLES[phase(state)].check_final(self, action, state)
+
+    def check_clarify(self, action, state):
+        return ROLES[phase(state)].check_clarify(self, action, state)
 
     def finish(self, action, state):
         return ROLES[phase(state)].finish(self, action, state)

@@ -366,6 +366,19 @@ def test_openrouter_url_and_default_model(monkeypatch):
     assert call["body"]["model"].endswith(":free")
 
 
+def test_the_default_tester_model_and_its_override(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", FAKE_KEY)
+    monkeypatch.delenv("OPENROUTER_MODEL", raising=False)
+    default, other = FakeTransport(), FakeTransport()
+
+    LLMClient("openrouter", default).chat([])
+    monkeypatch.setenv("OPENROUTER_MODEL", "some/other-model:free")
+    LLMClient("openrouter", other).chat([])
+
+    assert default.calls[0]["body"]["model"] == "nvidia/nemotron-3.5-lightning:free"
+    assert other.calls[0]["body"]["model"] == "some/other-model:free"
+
+
 # ---------- a hard deadline for the whole request ----------
 
 class FakeClock:

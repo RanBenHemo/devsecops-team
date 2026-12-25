@@ -47,6 +47,8 @@ class TraceRecorder:
             return
         line["action"] = action.get("kind")
         if action.get("kind") != "tool":
+            if "decision" in entry:  # a question the application refused
+                line["decision"] = entry["decision"]
             self._add("step", **line, result=_short(action.get("text")))
             return
         attempts = entry.get("attempts", [])
