@@ -242,3 +242,32 @@ def test_apply_works_on_a_single_agent_report(tmp_path, monkeypatch, capsys):
 
     assert main(["apply", str(path), "--ids", "F1"]) == 0
     assert "hunter2" not in target.read_text(encoding="utf-8")
+
+
+# ---------- a question the application does not pass on (step 32) ----------
+
+QUESTION = {"kind": "clarify", "text": "Please provide the Bandit scan results."}
+
+
+def test_the_scan_phase_refuses_a_question_for_a_tool_result_once():
+    def call(name):
+        return {"kind": "tool", "name": name, "args": {"file_path": "samples/clean.py"}}
+
+    final = {"kind": "final", "text": "done", "report": {"findings": []}}
+    model = FixedModel(call("analyze_code"), QUESTION, call("run_bandit"), final)
+    run = SoloAgent(model).review("samples/clean.py")
+    assert (run["status"], run["result"]["status"]) == ("final", "no_findings")
+    assert run["trace"][1]["decision"] == "rejected: question_refused"
+
+    run = SoloAgent(FixedModel(QUESTION)).review("samples/clean.py")  # it asks again
+    assert run["status"] == "clarify" and len(run["trace"]) == 2
+
+
+@pytest.mark.parametrize("more, expected", [({}, "fix"), ({"copy_id": "0123abcd"}, "verify")])
+def test_a_question_in_the_fix_and_verify_phases_still_ends_the_run(more, expected):
+    state = {"file_path": "samples/login.py", "finding": FINDING, "actions": [], "observations": [], **more}
+    assert phase(state) == expected
+
+    run = SoloAgent(FixedModel(QUESTION)).run(state)
+
+    assert run["status"] == "clarify" and len(run["trace"]) == 1

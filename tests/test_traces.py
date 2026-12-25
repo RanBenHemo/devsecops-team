@@ -189,6 +189,21 @@ def test_a_rejected_call_shows_no_arguments(tmp_path):
     assert "/etc/passwd" not in (tmp_path / "t.json").read_text(encoding="utf-8")
 
 
+def test_a_refused_question_shows_its_decision_and_other_steps_have_none():
+    recorder = TraceRecorder("0123abcd", "scripted")
+    action = {"kind": "clarify", "text": "Please provide the Bandit scan results."}
+    observation = {"ok": False, "error": "question_refused", "message": "Call run_bandit now."}
+
+    recorder.step("pen_tester", None, {"step": 1, "action": action, "decision": "rejected: question_refused",
+                                       "observation": observation})
+    recorder.step("pen_tester", None, {"step": 2, "action": action})
+
+    refused, passed_on = recorder.lines
+    assert (refused["action"], refused["decision"]) == ("clarify", "rejected: question_refused")
+    assert refused["result"] == action["text"]
+    assert "decision" not in passed_on
+
+
 # ---------- the saved traces in docs/traces/ cannot drift from the code ----------
 
 @pytest.mark.parametrize("name, flags", [

@@ -1,286 +1,316 @@
-# BUILD_PLAN_FINAL.md — from milestone 2 to the final submission, instructions for Claude Code
+# BUILD_PLAN_FINAL.md — what is left until the final submission, instructions for Claude Code
 
-Ran Ben Hemo, Chen Kadosh · written 20.12.2026, revised 20.12.2026 after Claude Code's review of the code
-Presentation: **Friday 25.12.2026** · final submission: two weeks after the course ends
+Ran Ben Hemo, Chen Kadosh · version 5, 25.12.2026 · replaces the version of 20.12.2026
+Presentation: **Friday 1.1.2027, 09:35–09:47** (lesson 11), be in class and ready from 08:30 ·
+slides and notebook link uploaded **24 hours before** · final submission: **20.1.2027** (the
+lecturer's sheet says two weeks after lesson 12, 8.1.2027, on a date published on the course site: check it there)
 
-Read `AGENTS.md` first; every rule there still holds (branch per step, tests before every
-commit, learning mode, no secrets, Hebrew docs, Colab on Linux with Python 3.12 and 3.13,
+Read `AGENTS.md` first; every rule there still holds (branch per step, tests before every commit,
+learning mode, no secrets, Hebrew docs, Linux and Colab with Python 3.12 and 3.13,
 `docs/ARCHITECTURE.md` updated in every step).
-Milestone 2 was submitted as tag `milestone-2` (commit `db6108e`).
-**Never move or delete the tags `milestone-1` and `milestone-2`.**
-**Do not merge into `main` until the milestone 2 grade arrives.** Each step branches from the
-previous step's branch (21b → 22 → 23 → 24 → 25 → 26 → 26b → 28 → 27), and its PR targets that branch's base
-only when the user says so. When the grade arrives, the user merges the chain in order.
+**Never move or delete the tags `milestone-1` (`44fd8b1`) and `milestone-2` (`db6108e`).**
 
-## 1. What is still missing (promised in the proposal and the milestone reports)
+## 1. Where the repo stands (checked on GitHub, 25.12.2026)
 
-| # | Promise | Where it was promised | Today |
-|---|---|---|---|
-| 1 | **Evaluation, success metric 9/10 cases** | proposal §10; `docs/milestone2.md` | 6 samples, no eval runner |
-| 2 | **A real model for the single agent, and a real team-vs-single comparison** | `CHANGES.md` #32; `ARCHITECTURE.md` §6, §7; the lecturer: "why 3 agents and not 1" | `--team single --model llm` is refused |
-| 3 | The scripted developer fixes all three rules (S3) | `BUILD_PLAN.md` S3 | fixes only `hardcoded_secret` |
-| 4 | RAG on OWASP and CWE (lesson 6) | `ARCHITECTURE.md` §7, 6e; `milestone2.md` | missing |
-| 5 | Docker with no network for the behavior tests | `ARCHITECTURE.md` §7, 6g | missing; the lecturer: only if time remains |
-| 6 | Proof levels on cards (O1 / 6f) | `ARCHITECTURE.md` §7 | only the `proof` field exists |
+- Steps 21b to 26b are in `main` (PR #44): CI, scripted fixes, a real model for the single agent, 13
+  evaluation cases, the evaluation runner, Groq pacing, resume. 782 tests pass; the CI is green on
+  Python 3.12 and 3.13.
+- `step26c-evaluation-doc`: the result files of the real runs, and this plan. To be merged now.
+- `step28-sarif`: a backup of the SARIF work inside `reports.py`. **Not to be merged**; step 33 moves
+  the idea into `extras/`.
 
-Rows 1–3 come **before the presentation**. Row 4 is built before it, off by default, and measured after it.
-Rows 5–6 come after it, before the final submission.
+### Merging rules
 
-## 2. Ideas taken from other projects (ideas only, never their code)
+- Every new step branches from an up-to-date `main`, and its PR goes to `main`. Merge with "Create a
+  merge commit", never "Squash" or "Rebase": the result files name commits.
+- The user merges, after the CI is green. Claude Code never merges, and deletes no branch without a yes.
 
-Write our own code and our own samples. Name the source of each idea in `docs/CHANGES.md`.
+### Still missing from the user
 
-| Idea | Taken from | Where it goes |
+- The lecturer's feedback on milestone 2. When it arrives, every comment gets a row here and a step.
+
+## 2. What is left, in order
+
+**The demo runs from the latest version in the repo, and each student is asked about its code and must
+be able to change it (30 of the 100 points, graded per student). So before the presentation only one
+change enters the core: the first rule of step 32, decided by the user on 25.12 after the real runs
+showed one repeated failure. Nothing else.** The lecturer then gives feedback and a list of
+completions; the bigger steps wait for it.
+
+### Before the presentation
+
+| Day | What |
+|---|---|
+| Thu 24.12 – Fri 25.12 | done: PR #44 merged, team runs 2 and 3, single agent run 1 |
+| Fri 25.12 | merge `step26c-evaluation-doc` (results and this plan); step 32, first rule; one real check |
+| Sat 26.12 | after the fix: one team run, single agent first part (`--max-solo-requests 55`) |
+| Sun 27.12 | after the fix: single agent, the rest; `docs/EVALUATION.md` (section 3) |
+| Mon 28.12 | step 34: the presentation notebook (section 5); at most 6 slides; step 33: `extras/` (section 4) |
+| Tue 29.12 | both students learn the core and the lecturer's sample questions |
+| Wed 30.12 | **code freeze**; tag `presentation`; clean Colab "Run all" without keys; upload the slides and the link |
+| Thu 31.12 | rehearsal with a timer; spare day. Upload deadline: 08:30 |
+| Fri 1.1.2027 | **presentation** |
+
+### After the presentation
+
+| Dates | Step | Must / optional |
 |---|---|---|
-| An expected-results file: every test case is either a true vulnerability or a false positive for **one** CWE; both kinds for every CWE | OWASP Benchmark (`expectedresults-*.csv`) | `eval/cases.json` (step 24) |
-| Scorecard: TP, FN, TN, FP, TPR (recall), FPR, and score = TPR − FPR | OWASP Benchmark scoring | `eval/run_eval.py` (step 25) |
-| Sample files named by CWE, one weakness per file, short and synthetic | SecurityEval (`CWE-089_...py`) | the new samples (step 24) |
-| The model asks for more code itself while it analyses | Vulnhuntr | nothing new is built; the closest ideas we have are `read_snippet` (the developer asks for lines) and `--context full` (the whole file is sent up front, which is not the same idea) |
-| SARIF 2.1.0 report, so GitHub and IDEs can show findings | the SARIF standard used by GitHub code scanning (check the source before citing any specific tool in `CHANGES.md`) | `reports.py` writes `.sarif` (step 28) |
-| CI: run the tests on every PR on Linux with Python 3.12 and 3.13 | common GitHub practice | `.github/workflows/tests.yml` (step 21b) |
+| Sat 2.1 – Sun 3.1 | the lecturer's list of completions: write it down, decide what each one needs | must, first |
+| Sun 3.1 – Thu 7.1 | the completions; step 32, the rest: held-out cases, the second rule, their runs | must |
+| Fri 8.1 | lesson 12, attendance is required | — |
+| Fri 8.1 – Wed 13.1 | step 27: RAG (lesson 6), and one team run with it | must |
+| Thu 14.1 – Fri 15.1 | step 29 proof levels, step 30 Docker | optional, only if all the rest is done |
+| Sat 16.1 | code freeze | |
+| Sun 17.1 – Tue 19.1 | step 31: documents, notebook, clean Colab, tag `v1.0` | must |
+| Wed 20.1 | submission | must |
 
-## 3. Steps before the presentation
+If the completions take longer, the optional steps go first, then RAG gets smaller. The final documents
+are never shortened.
 
-Each step: its own branch from the previous step's branch (not from `main`), all tests pass, `docs/ARCHITECTURE.md`
-updated, then stop and give the owner the files, a commit message and the git commands.
-All existing tests must keep passing; if one must change, say which and why first.
+**Decided not to build:** pip-audit, Semgrep, `suspected` findings, the audit mode, native tool
+calling. The scope is already the largest in the course. They stay in `ARCHITECTURE.md` §7 as ideas
+that were not built. Material from lessons 7–9 can add a step: stop and ask the user first.
 
-### Step 21b · `step21b-ci` — owner Ran, first, before step 22 (moved up from step 28) — built 20.12
+## 3. Step 26 — finish the measurement
 
-- `.github/workflows/tests.yml`: `pytest -q` on `ubuntu-latest` with Python 3.12 and 3.13,
-  on every push and PR. No keys in the workflow. With two students merging in parallel and
-  a full suite of about 11 minutes on Windows, CI catches a Linux break after every PR.
-- README: one line and a CI badge.
+**The runs before the fix are finished (25.12.2026). They stay as they are, whatever comes later.**
 
-### Step 22 · `step22-scripted-fixes` — owner Ran (S3)
+| Run | File `eval/results-llm-...` | Matched | TP / FN / FP | What failed |
+|---|---|---|---|---|
+| team 1 | `team-20261222-172553` | 11/13 | 11 / 2 / 0 | Gemini timeout (1), the pen_tester asked for a tool result (1) |
+| team 2 | `team-20261224-212209` | 6/13 | 11 / 2 / 0 | tester model gone, 404 (5), the pen_tester asked (2) |
+| team 3, another tester model | `team-20261225-001814` | 11/13 | 11 / 2 / 0 | the pen_tester asked (2) |
+| single agent 1 | `single-20261222-230531` | 11/13 | 13 / 0 / 0 | read the two causes from the file |
 
-- `ScriptedDeveloperModel` also fixes `sql_concat` (parameterised query with `?`) and
-  `shell_injection` (argument list, no `shell=True`). Bandit-only rules stay `skipped`.
-- Scripted `review samples/login.py` now gives **three `ready` cards**.
-- Regenerate every saved scripted trace that changes (`docs/traces/normal_run.json`,
-  `transient_failure_run.json`, `single_agent_run.json`, `path_*.json`) with their scripts,
-  and list which files changed. **Do not regenerate `docs/team_vs_single.json`:** it is the
-  milestone 1 record and `docs/milestone1.md` quotes its numbers.
-- `docs/milestone1.md` and `docs/milestone2.md` stay exactly as submitted. In
-  `docs/ARCHITECTURE.md` §1ה, the table that quotes `team_vs_single.json` ("F1 ready, F2
-  and F3 needs_you … 4.18 seconds") is **not** changed; add one line above it saying it is
-  the milestone 1 result with the old scripted developer.
-- About six test files expect F2 and F3 `needs_you` today, among them
-  `tests/test_paths.py` (written by Chen in M2-3). List every test that must change and why, and wait for a yes,
-  before changing any of them. Update every doc that says
-  "F2 and F3 `needs_you`" about the current code (README, `ARCHITECTURE.md` §4 and §6),
-  but not the milestone records listed above.
-- Tests: the two new fixes pass `rescan`, works and attack on `login.py` and `injection.py`.
-  The behavior tests for both samples already exist (`samples/behavior/test_login_*.py`,
-  `test_injection_*.py`) and `tests/test_behavior_samples.py` already checks good fixes;
-  use them as they are and add only what the new fixes need.
+Runs 1 and 2 used `nvidia/nemotron-3-ultra-550b-a55b:free` as the tester. It answers 404 since 24.12,
+so from run 3 on `.env` has `OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free`. Make it the default in
+`models/llm_adapter.py` in step 32 (README, `ARCHITECTURE.md`, `CHANGES.md`, `.env.example` too).
 
-### Step 23 · `step23-solo-llm` — owner Ran (row 2)
+So far the team shows **no advantage in quality** over the single agent. Say this plainly in
+`EVALUATION.md`. The decision (keep three agents or reduce to one, as the proposal promised) is the
+user's, after the runs that follow the fix.
 
-- `models/llm_solo.py`: one model and **one prompt** with a short section per phase
-  (`scan`, `fix`, `verify`); the phase comes from `state.phase()`, as today.
-- Provider: **ask the user before writing code** (suggestion: Groq `openai/gpt-oss-120b`,
-  the strongest of our three, so the single agent is not handicapped). Override in `.env`
-  with `SOLO_PROVIDER` and `SOLO_MODEL`. Keys only in `.env` / Colab Secrets.
-- Keep one fresh run per phase, like the team, so the comparison isolates exactly one
-  variable: one general model and one prompt for every role, against three focused agents
-  with three providers. Everything else (graph order, enforcement, attempts, tools) is the
-  same, so any difference in the results comes from that variable. The growing single
-  history planned in `ARCHITECTURE.md` §7 is dropped: write this reason in `CHANGES.md` and
-  in `EVALUATION.md`, in these words, so the reader does not see it as the same pipeline.
-- `--team single --model llm` is no longer refused. All solo enforcement stays as it is.
-- Tests with a fake client, like `tests/test_llm_developer.py`: the prompt of each phase,
-  JSON parsing, and that a bad reply ends in `invalid_action`.
+### Rules for real runs (the user runs them; keys only in `.env`)
 
-### Step 24 · `step24-eval-samples` — owner Ran, after step 23
+Free limits per day, from 02:00 Israel time: OpenRouter about 50 requests; Groq `gpt-oss-120b` 100
+requests and 200K tokens. A 429 stops the run as `INCOMPLETE`; the single agent goes on with `--resume`.
 
-At least **10 evaluation cases** in all (the existing samples count). New synthetic files,
-each 10–30 lines, one intended weakness or one intended false positive:
+- One command at a time: two `--model llm` commands do not know about each other.
+- While a run is going, no file is edited and no branch is switched in the folder it runs from.
+  To build during a run, the user can keep a second folder for the runs (once, in PowerShell):
+  `git worktree add ..\devsecops-eval <branch> --detach`, then
+  `Copy-Item .env ..\devsecops-eval\.env` and `cd ..\devsecops-eval`. There Python is
+  `..\devsecops-team\.venv\Scripts\python.exe`. The result files are written in that folder, so
+  copy them back to `devsecops-team\eval\`, and copy an unfinished file there before `--resume`.
+- Commit a single-agent result file only when its `state` is `COMPLETE`.
+- A run that is not complete has no success metric.
 
-| File | Intended result |
+### `docs/EVALUATION.md` (Hebrew), branch `step26d-evaluation-report`, after the fix is merged
+
+Written only from `eval/results-*.json`:
+
+1. The question and the metric: at least 12 of 13 cases in **every** real run, fixed before run 1.
+2. A table with one row per run: matched, TP, FN, TN, FP, TPR, FPR, score, ready cards, requests,
+   time, target met or not. Real and scripted runs in separate tables. Never only the best run.
+3. Every case that did not match, with its cause: judgment of a model, or infrastructure. In the three
+   team runs the pen_tester asked the human for a tool result in 5 of 39 scans; the runs before and
+   after the fix stand in separate tables.
+4. Team against single agent: correctness, requests, time, what stopped each one. Say that the
+   single agent had 1,800 seconds and the team 600, and why.
+5. The answer to "why 3 agents and not 1", from the numbers. If the team shows no advantage, say so
+   plainly and tell the user: the proposal promised to reduce to one agent in that case.
+6. Limits: 13 cases we wrote ourselves; only two cases test whether a model can dismiss a finding;
+   few runs; free models.
+
+Also in this branch:
+- `README.md`: the example `--model llm --team both` cannot finish on Groq's free plan (about 156
+  requests, and the limit is 100 a day). Show the team and the single agent as separate commands.
+- `ARCHITECTURE.md` §7: remove "real comparison" from the roadmap once it exists.
+
+## 4. Step 33 · `step33-extras` — keep the ideas from GitHub apart from the core
+
+The user wants a clear line: the core that both students explain line by line, and extensions whose
+idea came from other projects.
+
+- **Core:** `agents/`, `tools/`, `models/`, `orchestrator.py`, `state.py`, `solo_flow.py`, `reports.py`,
+  `main.py`, `config.py`, `deadline.py`, `trace_file.py`.
+- **Extensions:** `eval/`, `.github/workflows/tests.yml`, and a new folder `extras/`.
+- `eval/` stays where it is: it is already a separate folder, and nothing in the core imports it.
+  Moving it would only change paths in the middle of the measurement.
+- **SARIF goes into `extras/sarif.py`, not into `reports.py`.** It is its own command that reads a
+  finished `reports/*.json` and writes a `.sarif` file next to it:
+  `python extras/sarif.py reports/<name>.json`. The rest of the approved plan stays: SARIF 2.1.0, one
+  result per finding, `false_positive` as `suppressions` with the reason, a failed or stopped review
+  is marked so. If the branch `step28-sarif` already changed `reports.py`, show the user what is
+  there, and move it.
+- `extras/README.md` (Hebrew), one table: the idea, the project it came from with a link, what we
+  wrote, and where it is. Sources: OWASP Benchmark (expected results, TPR − FPR), SecurityEval (one
+  weakness per file, by CWE), the SARIF standard, GitHub Actions.
+- **Say only what is true:** the *ideas* came from these projects; the code is not copied from them, it
+  was written for this project with Claude Code. Never write that the code is "from GitHub".
+- A test that no core file imports `eval` or `extras`.
+- `ARCHITECTURE.md` §2 and §3: mark every file as core or extension.
+
+## 5. Step 34 · `step34-presentation` — the notebook for the presentation
+
+From the lecturer's sheet for lessons 11–12: 8 minutes of presentation and demo, then 4 minutes of
+questions. A live demo of a success and of missing information or a failure is 40 of the 100 points.
+What was not shown within 8 minutes gets no points.
+
+- `git mv colab/devsecops_milestone2.ipynb colab/devsecops_final.ipynb` (the user types it). Exactly
+  one notebook. `REF = "presentation"`. The old name is also in `README.md` (4 places),
+  `ARCHITECTURE.md` §3, the docstring of `scripts/milestone2_demo.py`, and `AGENTS.md` still names the
+  milestone 1 notebook. The README maps of milestones 1 and 2 say that their notebooks are in the tags.
+- The notebook must show: the commit that runs, the number of tests that passed, the graph, and a
+  readable summary of each path. No long raw JSON, and no subprocess output that is not captured.
+- **Cells to prepare before class:** clone, install, tests (several minutes), graphs.
+  **Cells to run live:** `review_demo` (success, 3 `ready` cards) and `ask_user_demo` (`interrupt`,
+  then resume). Each took about 3 seconds in our check. The input is already in the cell.
+- `paths_demo()`: the transient path looks exactly like the success path today, because the retry is
+  inside `scan`. Print the attempts of `run_bandit` (`1: timeout`, `2: ok`), so it can be seen.
+  The saved trace already has them (`"attempts": ["timeout", "ok"]`).
+- A cell with the evaluation table from the saved `eval/results-llm-*.json`: team and single agent, one
+  row per run, target met or not. It sends no request.
+- The real-model cell stays optional and is skipped without keys. The live demo uses the scripted model.
+- A copy of the notebook with the outputs of a good run, kept outside the repo as a backup.
+- `ai_usage.md`: the missing rows for steps 21b to 34, so both students can open it when they are asked
+  which part AI suggested.
+- Checklist for the day: charged laptop and screen adapter, large font, the Secrets panel closed, three
+  tabs open (slides, notebook, GitHub), the cells before the demo already run, no typing during the demo.
+
+### The 8 minutes
+
+| Part | Time | Who | What |
+|---|---|---|---|
+| Problem and user | 1 | Ran | who the user is, the problem, why an agent and not ordinary software, the success metric |
+| Architecture | 2 | Ran | the graph, conditional edges, tools with their input and output contracts, what State keeps |
+| Demo: success | 1.5 | Ran | `review_demo` |
+| Demo: missing information | 1.5 | Chen | `ask_user_demo`; he built the four paths (PR #33) |
+| Tests and results | 1 | Chen | number of tests, the evaluation, target met or not |
+| Limits and AI use | 1 | Chen | what does not work yet, how AI output was checked |
+
+The split is a proposal; the user confirms it.
+
+### What both students must be able to show in the code
+
+| The lecturer's sample question | Where |
 |---|---|
-| `samples/sql_fstring.py` | CWE-89, f-string query, `real` |
-| `samples/sql_safe_param.py` | parameterised query, no finding (true negative) |
-| `samples/secret_attr.py` | CWE-798, secret in a class attribute, `real` |
-| `samples/secret_env.py` | secret read from `os.environ`, no finding |
-| `samples/shell_list_args.py` | `subprocess.run([...])` without shell, no finding |
-| `samples/shell_near_constant.py` | `cmd = "..."` a constant variable, used with `shell=True` two lines below: `false_positive`. Not a literal inside the call: `analyze_code` skips literals (`_is_literal`), so only a variable makes our rule fire |
-| `samples/two_findings.py` | CWE-89 and CWE-78 in one file, both `real` |
-| `samples/syntax_error.py` | does not parse: a controlled error, no findings |
+| The conditional edge that stops on the step limit | `agents/agent_graph.py`: `decide`, `NO_STEPS`, `AFTER_DECIDE` → `stop_budget` |
+| State at `interrupt` and on resume | `orchestrator.py`: `ask_user`, `resume`; `InMemorySaver`, `thread_id` |
+| Why one tool failure is retried and another is not | `tools/errors.py` (`retryable`), `tools/registry.py` (`call_tool`) |
+| How to add a tool, which files change | `tools/<new>.py`, `tools/errors.py`, `tools/contracts.py`, `tools/registry.py` (`FUNCTIONS`), the agent's prompt and scripted model, `tests/tools/`, `docs/TOOLS.md` |
+| A real model returns invalid output | `models/llm_common.py` (`parse_action`) → `invalid_action` |
+| Which part did you write, and which did AI suggest | `docs/ai_usage.md`; answer truthfully |
 
-- Before writing each file, run `analyze_code` and Bandit on it and confirm the rule
-  really fires (or really does not). Never write an expected result that was not checked.
-- The scripted pen_tester always answers `real`, so `shell_near_constant.py` is expected to
-  **fail in the scripted evaluation** and is a test of the real model only. Write this in
-  `EXPECTED.md` and in `cases.json` (`"scripted_expected_to_fail": true`).
-- A row per file in `samples/EXPECTED.md`: line, CWE, expected verdict, expected card.
-- `works` and `attack` behavior tests (`samples/behavior/`) for every file where a `ready`
-  card is expected, in the style of `test_login_*.py`.
-- `eval/cases.json`: one entry per **sample file**. Of P1–P5 only P1 (`login.py`) and P5
-  (`injection.py`) are included. P2, P3 and P4 stay ordinary tests: P2 now stops at
-  `interrupt` and exits with code 4, P3 is `login.py` with a mock Bandit that times out
-  (a plain review of `login.py` is P1), and P4 is a permission case, not a review. Each entry has `file`,
-  `expected_findings` (line, CWE, verdict), `expected_cards` and `kind`
-  (`true_positive`, `true_negative`, `false_positive`, `error`). Like OWASP Benchmark,
-  every one of our three CWEs has at least one real case and one safe case.
-- Tests: **extend** the existing `tests/test_behavior_samples.py` so it proves for each new file that `works` passes and
-  `attack` fails on the original, and both pass on a good fix.
+They are also asked to change code. Each student practises alone, on a branch that is thrown away:
+1. Change an agent's step limit in `config.py`, and show which test and which path react.
+2. Make one error code in `tools/errors.py` retryable, and explain what happens to the budget.
+3. Add a small read-only tool with a contract, an allowed agent and a test.
+4. Add a field to `ReviewState`, say whether it needs a reducer, and why.
 
-### Step 25 · `step25-eval-runner` — owner Ran, after step 24
+## 6. Step 32 · `step32-robustness`
 
-- `eval/run_eval.py --model scripted|llm --team team|single|both --runs N --cases eval/cases.json`
-  runs `review` on every case, in alternating order of teams (`both` is the default), and
-  writes `eval/results-<model>-<team>-<date>-<time>.json` with a header: date, model names,
-  `REAL-MODEL RUN` or `SCRIPTED`. The date and time are in the name, so a second run never
-  overwrites the first.
-- First, the review report (`.json` and `.md`) gets every finding with its verdict and
-  reason, not only the cards, so the human also sees what the model marked
-  `false_positive` (before this step a `false_positive` finding was in no card and not in the
-  report). The runner reads the verdicts from the report, never from the trace.
-- A review whose findings are all `false_positive` ends as `complete`. `no_findings` now
-  means only that the tools found nothing.
-- Per case: matched or not (findings by line and CWE, verdicts, card statuses, the report's
-  status and `expected_stop_reason` all equal the expected), time, model requests, attempts,
-  the stop reason.
-- Totals: **matched cases / total**, TP, FN, TN, FP, TPR, FPR,
-  score = TPR − FPR, share of `ready` cards, mean attempts, requests, time.
-- **The success metric, fixed before any real run:** at least 90% of the cases (12 of 13) in
-  **every** real-model run, each run reported separately. A scripted run is not measured
-  against it.
-- Counting is per finding: a `real` finding is TP or FN, a `false_positive` finding is TN or
-  FP, and a clean file is one safe unit. The error case counts only in the matched cases.
-- The sha256 of every sample before and after: unchanged, or the run fails.
-- It prints a small table. `tests/test_eval.py` runs the scripted mode for both teams on a
-  few cases and checks the totals arithmetic on a hand-made result.
-- **Quota:** OpenRouter allows about 50 requests per UTC day, and failed requests count too.
-  Print the expected request count before a real run and stop if OpenRouter's part is above
-  `--max-requests` (default 45); check again before every case. A team that runs out, or
-  gets a 429, stops, and its file says `INCOMPLETE` and has no success metric.
+### Now, before the presentation: a question the application does not pass on
 
-### Step 26 · `step26-evaluation-report` — owner Ran
+Cause: in 5 of 39 real scans the pen_tester ended the review with `clarify` ("Please provide the
+Bandit scan results") instead of calling the tool. The prompt already forbids it, so the fix is an
+**application rule, not a prompt change**. No prompt changes in this step.
 
-- **No separate quota probe: the first full real run is the probe.** If OpenRouter runs out,
-  the guard stops the team and marks its file `INCOMPLETE`. That file is kept, but it has no
-  success metric, and the team runs again on another UTC day.
-- **One team run per day.** One run over the 13 cases is expected to send about 39 requests to
-  OpenRouter, out of about 50 per day. Failed requests count too, and the day is a UTC day.
-  Requests sent earlier that day are not known to the runner: lower `--max-requests` by them.
-- **The days:** the UTC day starts at 02:00 Israel time, so Tuesday 22.12 has a full
-  OpenRouter quota. Real run 1 is on Tuesday, run 2 on Wednesday, and Thursday is a spare day.
-- **Run 2 runs from the branch `step26-evaluation-report`**, so it measures the same code as run 1.
-  The steps built on Tuesday evening are on later branches and use no model quota.
-- **The single agent: see step 26b.** All its requests go to Groq, about 117 per run.
-  The plan was to run it on the same day as the team. But Groq's page (read 22.12.2026) gives
-  the Free plan 10 requests per minute and 100 per day for `openai/gpt-oss-120b`, for the whole
-  account, and the pen_tester needs about 39 of them for a team run. If the account has these
-  limits, a single-agent run does not fit in one day, and running it next to the team can also
-  stop the team with a 429.
-- **Groq's 8,000 tokens per minute** (Free plan): before run 1 the Groq client waits after every
-  request in proportion to its tokens (`TOKENS_PER_MINUTE`, 6,000). In a simulation this adds
-  about 5 to 7.5 minutes to a team run.
-- The user (not Claude Code) runs the real evaluation for both teams, at least 2 runs each,
-  so on at least two days. Keys stay in `.env` / Colab Secrets.
-- `docs/EVALUATION.md` (Hebrew), **only from the result files**: the totals table team vs
-  single, scripted vs real, every failed case with its cause, what was not tested.
-- If three agents show no advantage, say so plainly and tell the user: the proposal
-  promised to reduce to one agent in that case. Never adjust a number.
-- `docs/team_vs_single.json` stays as the milestone 1 record; the new comparison lives in
-  `eval/results-*.json`.
+- `BaseAgent.check_clarify(action, state)` returns None by default, next to `check_final`.
+- `PenTester.check_clarify`: when a file was given, a required tool has not run on it yet, and no
+  question was refused before in this run, it returns the reason, which names the missing tool.
+  With no file nothing changes (P2). When both tools ran, nothing changes.
+- `SoloAgent.check_clarify` picks the role by phase, like `check_final`, so only `scan` is affected.
+- `decide` in `agents/agent_graph.py`: a refused question becomes an observation
+  (`{"ok": false, "error": "question_refused", "message": ...}`), is written to the trace with the
+  decision `rejected: question_refused`, costs its step, and goes back to `decide` through a new label
+  in `AFTER_DECIDE`. A second question ends the run as `clarify`, as today.
+- The budget holds: pen_tester has 4 steps, two tools, one final, and one refused question.
+- Tests: refused after no tool and after one tool, then `final`; the second question → `clarify`; both
+  tools ran → `clarify`; no file → `clarify`; the same for the single agent, and its `fix` and
+  `verify` phases unchanged; the trace line; the budget; the equivalence with the lesson 4 loop still
+  holds for the scripted runs. In a trial of this rule on `main` the only existing test that failed
+  was `test_the_docs_have_the_mermaid_of_the_subgraph`, because the diagram gets a new arrow.
+- `ARCHITECTURE.md` §1ו, §5, §6 and `CHANGES.md`, with the reason and the numbers.
+- A scripted trial does not prove that the real model then calls the tool. Check it with one real
+  `main.py review samples/two_findings.py --model llm`, which is not counted as an evaluation.
+- Then one team run and one single-agent run, labelled **"after the fix"**, in their own table.
 
-### Step 26b · `step26b-solo-resume` — owner Ran, after real run 1
+### After the presentation
 
-- Prepare the single agent for Groq's free plan. Nothing in the team run changes.
-- Resume: `--resume <result file>` continues an `INCOMPLETE` run on another day, in the same file.
-  Finished cases are kept, also failed ones; only a case that a 429 stopped runs again. The file
-  records when each case ran and the commit of each day. It is refused if the cases, the samples
-  or the model changed.
-- `--max-solo-requests N`: a case that does not fit today is left, and the next one that fits runs.
-- The single agent's review deadline is 1,800 seconds (`SOLO_REVIEW_DEADLINE_SECONDS`): about 27
-  seconds per request with the token pacing, 33 requests for `bandit_cases.py` (15 minutes), and 57
-  for `login.py` with 3 attempts per finding (26 minutes). The team's stays 600 seconds.
-- **Days per run: at least two, three with a safety margin.** Run 1 used 38 of Groq's 100 daily
-  requests, so 62 are left; one single-agent run needs about 112 to 117. With a cap of 55 a day it
-  takes three days. Its tokens (an estimate: 227,000 to 274,000) are also more than the 200,000 of
-  one day, so it does not fit in one day even without a team run.
+1. **Held-out cases, before any further change:** `eval/cases_heldout.json`, 5 new cases in new sample
+   files (SQL, secret, shell; at least one `false_positive` and one clean file), checked with both
+   scanners like in step 24, with behavior tests where a `ready` card is expected. They run with
+   `--cases eval/cases_heldout.json`, are reported separately, and are never used to tune anything.
+2. **One finding whose model does not answer.** Today a `timeout` in `develop` or `verify` stops the
+   whole review, and the other findings are never tried. New rule: that finding goes to `not_done`
+   with its reason, and the review goes on. A second failure in the same review stops it. `401`, `403`,
+   `404` and `429` stop at once, as today. The report stays `partial`.
+3. In `eval/run_eval.py`: a `404` stops the run as `INCOMPLETE`, like a `429`, for runs from then on.
 
-### Step 28 · `step28-sarif` — owner Ran, after step 26b
+## 7. Step 27 · `step27-rag` — lesson 6
 
-- Output only: no decision, status or exit code changes.
-- `reports.py` also writes `reports/<name>.sarif` (SARIF 2.1.0): `ruleId` = CWE and rule,
-  location = file and line, the card status in `properties`. A test checks the required
-  keys and that it is valid JSON.
+- Read `.work/lesson6/` first. In a short Hebrew list: the pattern of the lesson, its names, its
+  libraries. Ask before adding any dependency. The lesson 7 code: only say what it covers.
+- Behind `--rag`, **off by default**. A test proves that without the flag every message to every
+  model is identical, character for character (`tests/team_messages.json` already does this
+  for the team; add the same for the single agent).
+- `knowledge/`: short notes we write ourselves for CWE-89, CWE-78, CWE-798 and the Bandit rules in
+  the samples: the weakness, how to tell that it is safe, the accepted fix, and the source URL
+  (OWASP Cheat Sheets, cwe.mitre.org). No copied text.
+- The application retrieves; the model does not choose. It is not a new agent tool, so the approved
+  tools table does not change. Notes reach the pen_tester and the developer (and the same phases of
+  the single agent) wrapped as DATA.
+- The card and the report say which notes were used, with their source.
+- Tests: the right note for every rule; an unknown rule gets no note and nothing breaks; a note that
+  contains an instruction stays DATA; the size of the added text is limited (Groq: 8K tokens a minute).
+- Measure retrieval by itself (does the right note come first, for every rule), and one team run with
+  `--rag` against the "after the fix" run without it. Add both to `EVALUATION.md`, also if RAG does not help.
 
-### Step 27 · `step27-rag` (lesson 6, row 4) — owner Ran, after step 28
+## 8. Step 29 · `step29-proof-levels` (optional)
 
-- **Behind a `--rag` flag that is off by default.** Without the flag every message to the models
-  stays as it is, so the systems measured in the real runs do not change.
-- Read the lesson 6 material the user gave first, and follow its pattern and names. If it uses a library
-  that is not installed (a vector store, embeddings), ask the user before adding it.
-- `knowledge/`: short notes **we write ourselves** for CWE-78, CWE-89, CWE-798 and the
-  Bandit rules we see: the weakness, the accepted fix, and the source URL (OWASP Cheat
-  Sheets, cwe.mitre.org). No copied text.
-- The application (not the model) retrieves by CWE and rule name and attaches the notes as
-  DATA to pen_tester and developer. It is **not** a new agent tool, so the approved tools
-  table does not change.
-- The card lists which notes were used. Tests: retrieval returns the right note; the notes
-  reach the prompt wrapped as DATA; an unknown CWE gets no note and nothing breaks.
-- Measure **after the presentation**: rerun the evaluation with and without `--rag` and add the
-  result to `EVALUATION.md`.
+`proof_level` on every card and in SARIF: `full` (attack failed before and passed after, `rescan`
+closed, works passed), `partial` (some evidence is missing), `none`. Only `full` can be `ready`.
+The application already refuses an approve without this evidence, so it is a clearer label and a
+test, not a new decision.
 
-### Presentation prep (Thursday 24.12) — Ran and Chen
+## 9. Step 30 · `step30-docker` (optional)
 
-- A demo that needs no network: scripted `review samples/login.py` (three `ready`),
-  `apply`, the `interrupt` demo, and the eval table.
-- Each student explains every part alone (the lecturer's milestone 1 feedback).
-  Use the questions document and the milestone 2 map.
+Only if everything else is done. Behavior tests in a container with `--network none`; the subprocess
+stays the default, so Colab keeps working without Docker.
 
-## 4. Steps after the presentation, before the final submission
+## 10. Step 31 · `step31-final`
 
-One at a time, in this order; ask the user before starting each one.
+- **Notebook:** exactly one, `colab/devsecops_final.ipynb` from step 34. `REF` = the final
+  tag. New cells: the scripted evaluation and RAG retrieval.
+- **Test report**, `docs/TEST_REPORT.md` (Hebrew, short; required and missing today): the date, the
+  commit, the command, the number of tests that passed on Windows, Linux (CI, 3.12 and 3.13) and Colab,
+  what each group of tests checks, a test for each of the four paths, the evaluation results with a
+  link to `EVALUATION.md`, and what is not tested. Only from real output.
+- **Changes after the feedback:** a list of every comment from the presentation and what was done about
+  it (required in the final submission), in `CHANGES.md`.
+- The lecturer requires: code, run instructions, a test report, documentation, the AI appendix, and
+  that list of changes. **README:** a map from each of them to its file.
+- **`ai_usage.md`:** rows for the steps after the presentation: exact quotes from the Claude Code log
+  only, and one line per claude.ai use.
+- **`CHANGES.md`:** #32 still says that the single agent has only a scripted model; point it to #35.
+- **`ARCHITECTURE.md`:** every table and diagram matches the code; §7 lists only what was not built.
+- **Only work content** in submitted documents. The three `BUILD_PLAN*.md` files have scheduling and
+  personal notes, and the user planned to remove them at the end: ask him, he runs `git rm`, and then fix
+  the links to them in `README.md`, `ARCHITECTURE.md` and `CHANGES.md`.
+- No new contribution table: the final submission does not ask for one. `milestone1.md` and
+  `milestone2.md` stay as submitted.
+- **Checks:** the full suite on Windows, the CI on Linux, a key search over the whole history, and
+  "Run all" in a clean Colab from the final tag, once without keys and once with the three keys.
+- The user creates the tag `v1.0`, opens the notebook from the tag, and submits.
 
-### Step 29 · `step29-proof-levels` (optional, row 6)
-
-- `full`, `partial`, `none` on every card as in `ARCHITECTURE.md` §7, 6f. Only `full` can be
-  `ready`.
-
-### Step 30 · `step30-docker` (optional, row 5, only if time remains)
-
-- Behavior tests in a container with `--network none`, as in `ARCHITECTURE.md` §7, 6g.
-  The subprocess path stays the default, so Colab keeps working without Docker.
-
-### Step 31 · `step31-final`
-
-- One notebook only: `git mv` to `colab/devsecops_final.ipynb` (Ran types it); cells for
-  the eval table and the RAG demo; `REF` = the final tag.
-- README, `ARCHITECTURE.md` (roadmap section shows only what is still not built),
-  `CHANGES.md`, `ai_usage.md` (new rows from the Claude Code log, and Chen's tool if he used one),
-  contribution table that is true for both students.
-- Scan every submitted document: only work content, no grades, no side notes.
-- Clean Colab "Run all"; the user creates the tag `v1.0` and submits.
-
-## 5. Schedule
-
-Ran builds every step; Chen is not assigned a step. The contribution table must say so.
-
-| Day | Ran |
-|---|---|
-| Sun 20.12 | plan approved, step 21b (CI) |
-| Mon 21.12 | step 22, step 23 |
-| Tue 22.12 | step 24, step 25, real eval run 1 (it is also the quota probe); then steps 26b, 28, 27, with no model quota |
-| Wed 23.12 | real eval run 2 from `step26-evaluation-report`, step 26 |
-| Thu 24.12 | presentation prep, with Chen; spare day for a run that was stopped |
-| Fri 25.12 | **presentation** |
-| after the presentation | the evaluation with and without `--rag` |
-| after the grade | merge the chain into `main` in order; then step 31 (29, 30 before it, if time) |
-
-If time runs short, step 24 starts with fewer new samples (at least 10 cases in all) and the
-rest are added after the presentation.
-
-## 6. Rules for every step
+## 11. Rules for every step
 
 1. The model chooses, the application enforces. A new rule goes in code with a test.
 2. Never invent a result. Every number says whether it is a real-model or a scripted run.
-3. Ideas from other projects only; no copied code or copied sample files.
-4. Keep it simple: each student, Chen too, explains every line alone at the presentation.
-5. No new dependency without the user's yes.
-6. If the code and this plan disagree, stop and ask.
+3. No tuning on the evaluation cases. A fix after a run gets its own label and its own runs.
+4. Ideas from other projects only; no copied code or samples.
+5. Keep it simple. Core: both students explain every line alone. Extensions: the idea, how to run it,
+   and the result.
+6. No new dependency without the user's yes.
+7. If the code and this plan disagree, stop and ask.

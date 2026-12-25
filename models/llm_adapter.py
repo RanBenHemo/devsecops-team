@@ -23,9 +23,10 @@ DEFAULT_MODELS = {
     # The bigger Flash models timed out or returned 503 when tested; flash-lite answered in ~1.5s.
     "gemini": "gemini-3.1-flash-lite",
     # A free model from a third family (NVIDIA), so the tester does not share the developer's blind spots.
-    # cohere/north-mini-code:free, the earlier default, returned 404 in step M5 (the free model was removed).
+    # Two earlier defaults were removed and return 404: cohere/north-mini-code:free (step M5) and
+    # nvidia/nemotron-3-ultra-550b-a55b:free (24.12.2026).
     # Free OpenRouter models come and go; OPENROUTER_MODEL in .env picks another one.
-    "openrouter": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "openrouter": "nvidia/nemotron-3.5-lightning:free",
 }
 
 # Statuses that may pass if we wait (rate limit, server trouble). 400/401/403/404 never do.
