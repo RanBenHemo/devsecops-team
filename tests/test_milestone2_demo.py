@@ -1,5 +1,6 @@
-"""scripts/milestone2_demo.py (the notebook's milestone 2 demos) and the agent subgraph drawing."""
+"""scripts/milestone2_demo.py (the notebook's demos) and the agent subgraph drawing."""
 
+import json
 import sys
 
 import config
@@ -56,6 +57,75 @@ def test_paths_demo_prints_the_four_saved_paths(capsys):
     assert results["budget"][1]["status"] == "error"
     assert results["budget"][1]["stop_reason"] == "pen_tester: budget_exhausted"
     assert "(None)" not in out
+
+
+def test_paths_demo_shows_the_retry_of_the_transient_path(capsys):
+    milestone2_demo.paths_demo()
+    lines = capsys.readouterr().out.splitlines()
+
+    after = {path: lines[number + 1] for path in milestone2_demo.PATHS
+             for number, line in enumerate(lines) if line.startswith(f"{path}: ")}
+    assert after["transient"] == "  run_bandit attempts: 1: timeout, 2: ok"
+    assert after["success"] == after["missing_info"] == "  run_bandit attempts: 1: ok"
+    assert after["budget"] == "  run_bandit attempts: it did not run"
+
+
+def test_the_live_demos_print_their_seconds(capsys):
+    milestone2_demo.review_demo()
+    assert "  time: " in capsys.readouterr().out
+    milestone2_demo.ask_user_demo()
+    assert "  time: " in capsys.readouterr().out
+
+
+def save_run(folder, name, matched, state="COMPLETE", **header):
+    """A small hand-made result file, with only the fields that the table reads."""
+    totals = {"cases_total": 13, "cases_matched": matched, "target_met": matched >= 12,
+              "TP": 11, "FN": 2, "TN": 6, "FP": 0, "requests": {"pen_tester": 30, "tester": 12}, "seconds": 100.4}
+    saved = {"state": state, "started": "2026-12-22T17:25:53+02:00", "runs": [{"totals": totals}], **header}
+    (folder / name).write_text(json.dumps(saved), encoding="utf-8")
+
+
+def test_evaluation_demo_has_one_row_per_finished_run(tmp_path, capsys):
+    save_run(tmp_path, "results-llm-team-20261225-232921.json", 13, days=[{"commit": "aaa1111"}])
+    save_run(tmp_path, "results-llm-team-20261227-123050.json", 11, days=[{"commit": "bbb2222"}, {"commit": "ccc3333"}])
+    save_run(tmp_path, "results-llm-single-20270101-000000.json", 12, days=[{"commit": "ddd4444"}])
+    save_run(tmp_path, "results-scripted-team-20261222-032412.json", 11)
+
+    rows = milestone2_demo.evaluation_demo(tmp_path)
+    out = capsys.readouterr().out
+    lines = {line[:9].strip(): line for line in out.splitlines()}
+
+    assert [(row["run"], row["fix"]) for row in rows] == [
+        ("team 1", "before the fix"), ("team 2", "after the fix"), ("single 1", "not labelled")]
+    assert " 13/13 met " in lines["team 1"] and " 42 " in lines["team 1"]
+    assert " 11/13 NOT met " in lines["team 2"] and "bbb2222, ccc3333" in lines["team 2"]
+    assert out.splitlines()[-1] == milestone2_demo.EVALUATION_NOTE
+
+
+def test_evaluation_demo_skips_an_unfinished_run(tmp_path, capsys):
+    save_run(tmp_path, "results-llm-single-20270102-000000.json", 6, state="INCOMPLETE")
+
+    assert milestone2_demo.evaluation_demo(tmp_path) == []
+    out = capsys.readouterr().out
+    assert "the run is not finished: results-llm-single-20270102-000000.json" in out
+    assert "6/13" not in out
+
+
+def test_evaluation_demo_reads_an_older_file_without_days(tmp_path, capsys):
+    save_run(tmp_path, "results-llm-team-20261222-172553.json", 11)
+
+    [row] = milestone2_demo.evaluation_demo(tmp_path)
+    assert row["commit"] == "-"
+    assert " 11/13 NOT met " in capsys.readouterr().out
+
+
+def test_the_evaluation_note_is_true_for_the_saved_runs_4_and_5():
+    for name, label in (("results-llm-team-20261225-232921.json", "before the fix"),
+                        ("results-llm-team-20261227-123050.json", "after the fix")):
+        saved = json.loads((config.PROJECT_ROOT / "eval" / name).read_text(encoding="utf-8"))
+        assert saved["state"] == "COMPLETE"
+        assert saved["runs"][0]["totals"]["cases_matched"] == saved["runs"][0]["totals"]["cases_total"] == 13
+        assert milestone2_demo.FIX_LABELS[name] == label
 
 
 def test_the_agent_subgraph_drawing_has_every_node():
