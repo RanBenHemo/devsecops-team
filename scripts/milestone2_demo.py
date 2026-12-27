@@ -1,4 +1,4 @@
-"""The milestone 2 demos of the notebook (colab/devsecops_milestone2.ipynb).
+"""The demos of the notebook (colab/devsecops_final.ipynb).
 
 The scripted models only: no key, no network to a model, no cost. The notebook only
 calls these functions, so all the code stays in .py files.
@@ -7,6 +7,7 @@ calls these functions, so all the code stays in .py files.
     ask_user_demo()           no file -> interrupt -> resume on the same thread_id -> complete
     two_conversations_demo()  two thread_ids: one waits for an answer while the other ends
     paths_demo()              the four paths from the saved traces in docs/traces/path_*.json
+    evaluation_demo()         the saved real-model evaluation runs in eval/results-llm-*.json
 
 Run from the project root:
     .venv\\Scripts\\python.exe scripts/milestone2_demo.py      (Windows)
@@ -15,6 +16,7 @@ Run from the project root:
 
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +34,21 @@ from state import new_run_id  # noqa: E402
 
 ANSWER = "samples/login.py"
 PATHS = ("success", "missing_info", "transient", "budget")  # the files docs/traces/path_<name>.json
+
+# "The fix" is the rule of step 32: a question for a missing tool result is refused once.
+# The label is written by hand: run 4 was made after the fix was committed, but on older code.
+BEFORE, AFTER = "before the fix", "after the fix"
+FIX_LABELS = {
+    "results-llm-team-20261222-172553.json": BEFORE,
+    "results-llm-team-20261224-212209.json": BEFORE,
+    "results-llm-team-20261225-001814.json": BEFORE,
+    "results-llm-team-20261225-232921.json": BEFORE,
+    "results-llm-team-20261227-123050.json": AFTER,
+    "results-llm-single-20261222-230531.json": BEFORE,
+    "results-llm-single-20261227-135118.json": AFTER,
+}
+EVALUATION_NOTE = ("The target is 12 of 13 in every real run. Team runs 4 (before the fix) and 5 (after it) both "
+                   "reached 13 of 13, so the results do not show that the new rule caused the improvement.")
 
 
 def scripted_team():
@@ -54,19 +71,26 @@ def print_result(state):
         print(f"  stop_reason: {report['stop_reason']}")
 
 
+def print_seconds(started):
+    print(f"  time: {time.perf_counter() - started:.1f} seconds")
+
+
 def review_demo(file_path=ANSWER):
     """One review run. Returns its final state."""
+    started = time.perf_counter()
     team = scripted_team()
     state = team.review(file_path)
     print(f"review {file_path} | run_id {state['run_id']} | {len(state['node_log'])} node runs")
     print_node_log(state)
     print_result(state)
+    print_seconds(started)
     return state
 
 
 def ask_user_demo(answer=ANSWER):
     """Missing information: the graph stops in ask_user, then goes on with the answer.
     Returns (the state at the interrupt, the final state)."""
+    started = time.perf_counter()
     team = scripted_team()
     run_id = new_run_id()
     thread = run_config(run_id)
@@ -84,6 +108,7 @@ def ask_user_demo(answer=ANSWER):
     print(f"  waiting for an answer: {question_of(final) is not None}")
     print_node_log(final)
     print_result(final)
+    print_seconds(started)
     return paused, final
 
 
@@ -117,7 +142,8 @@ def two_conversations_demo():
 
 def paths_demo(folder=ROOT / "docs" / "traces"):
     """The four paths, read from the saved traces (written by scripts/make_path_traces.py from
-    graph.stream). For each path: the node sequence and how the run ended.
+    graph.stream). For each path: the node sequence, the attempts of run_bandit (a retry happens
+    inside the scan node, so the nodes alone do not show it) and how the run ended.
     Returns {path: (nodes, final_report)}."""
     results = {}
     for path in PATHS:
@@ -126,14 +152,58 @@ def paths_demo(folder=ROOT / "docs" / "traces"):
         report = trace["steps"][-1]["changed"]["final_report"]
         cards = ", ".join(f"{card['id']} {card['status']}" for card in report["cards"]) or "none"
         print(f"{path}: {' -> '.join(nodes)}")
+        print(f"  run_bandit attempts: {bandit_attempts(trace)}")
         print(f"  end: report {report['status']} | cards: {cards} | stop_reason: {report['stop_reason'] or '-'}")
         results[path] = (nodes, report)
     return results
 
 
+def bandit_attempts(trace):
+    """The attempts of run_bandit in the scan, for example "1: timeout, 2: ok"."""
+    scan = next(step for step in trace["steps"] if step["node"] == "scan")
+    for entry in scan["changed"]["runs"]["pen_tester"]:
+        if entry.get("tool") == "run_bandit":
+            return ", ".join(f"{number}: {result}" for number, result in enumerate(entry["attempts"], start=1))
+    return "it did not run"
+
+
+def evaluation_demo(folder=ROOT / "eval"):
+    """One row for each finished real-model run. Reads the saved result files only: no request is sent.
+    Returns the rows."""
+    rows, unfinished = [], []
+    for team in ("team", "single"):
+        number = 0
+        for path in sorted(Path(folder).glob(f"results-llm-{team}-*.json")):  # the name has the date and time
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            if saved["state"] != "COMPLETE":
+                unfinished.append(path.name)
+                continue
+            # The file of team run 1 is older and has no "days", so its commit is not known.
+            commits = [day["commit"] for day in saved.get("days") or []]
+            for run in saved["runs"]:
+                number += 1
+                rows.append({"run": f"{team} {number}", "started": saved["started"][:16].replace("T", " "),
+                             "fix": FIX_LABELS.get(path.name, "not labelled"),
+                             "commit": ", ".join(commits) or "-", "totals": run["totals"]})
+
+    print("Real-model runs, from the saved files (no request is sent now)")
+    print(f"{'run':9} {'started':17} {'fix':15} {'cases':>6} {'target':8} {'TP':>3} {'FN':>3} {'TN':>3} {'FP':>3} "
+          f"{'requests':>9} {'seconds':>8}  commit")
+    for row in rows:
+        t = row["totals"]
+        print(f"{row['run']:9} {row['started']:17} {row['fix']:15} {t['cases_matched']:>3}/{t['cases_total']} "
+              f"{'met' if t['target_met'] else 'NOT met':8} {t['TP']:>3} {t['FN']:>3} {t['TN']:>3} {t['FP']:>3} "
+              f"{sum(t['requests'].values()):>9} {t['seconds']:>8.0f}  {row['commit']}")
+    for name in unfinished:
+        print(f"not in the table, the run is not finished: {name}")
+    print(EVALUATION_NOTE)
+    return rows
+
+
 def main():
     for title, demo in (("review with node_log", review_demo), ("ask_user: interrupt and resume", ask_user_demo),
-                        ("two conversations", two_conversations_demo), ("the four paths", paths_demo)):
+                        ("two conversations", two_conversations_demo), ("the four paths", paths_demo),
+                        ("the evaluation runs", evaluation_demo)):
         print(f"=== {title} ===")
         demo()
         print()
