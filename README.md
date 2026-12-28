@@ -1,6 +1,6 @@
 # DevSecOps Agent Team
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RanBenHemo/devsecops-team/blob/main/colab/devsecops_milestone2.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RanBenHemo/devsecops-team/blob/main/colab/devsecops_final.ipynb)
 [![tests](https://github.com/RanBenHemo/devsecops-team/actions/workflows/tests.yml/badge.svg)](https://github.com/RanBenHemo/devsecops-team/actions/workflows/tests.yml)
 
 Three AI agents that check Python code for security issues:
@@ -18,7 +18,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 ## איפה כל רכיב של אבן דרך 2
 
-הסעיפים בעמודה "במחברת" הם של `colab/devsecops_milestone2.ipynb` (הכפתור Open in Colab למעלה).
+המחברת `colab/devsecops_milestone2.ipynb` והסעיפים שלה בעמודה "במחברת" נמצאים בתג `milestone-2`. בענף `main` היא הוחלפה במחברת `colab/devsecops_final.ipynb` (הכפתור Open in Colab למעלה).
 
 <div dir="rtl">
 
@@ -36,7 +36,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 ## איפה כל רכיב של אבן דרך 1
 
-המחברת `colab/devsecops_milestone1.ipynb` והסעיפים שלה בעמודה "במחברת" נמצאים בתג `milestone-1`. בענף `main` היא הוחלפה במחברת של אבן דרך 2.
+המחברת `colab/devsecops_milestone1.ipynb` והסעיפים שלה בעמודה "במחברת" נמצאים בתג `milestone-1`. בענף `main` היא הוחלפה במחברת `colab/devsecops_final.ipynb`.
 
 <div dir="rtl">
 
@@ -73,10 +73,11 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 ## הרצה ב־Google Colab
 
-הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_milestone2.ipynb`. ב־Colab בוחרים Runtime → Run all.
-המחברת מורידה את הריפו, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
+הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_final.ipynb`. ב־Colab בוחרים Runtime → Run all.
+המחברת מורידה את הריפו (התג `presentation`), מדפיסה את ה־commit שרץ, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
 אחר כך היא מציירת את גרף הצוות ואת ה־subgraph של הסוכן, ומריצה עם המודל המדומה את הדמואים של `scripts/milestone2_demo.py`:
-ריצת review עם `node_log`, מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`) ושתי שיחות נפרדות.
+ריצת review עם `node_log`, מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`), ארבעת המסלולים ושתי שיחות נפרדות.
+היא מציגה גם טבלה של ריצות ההערכה עם מודלים אמיתיים, מהקבצים השמורים `eval/results-llm-*.json`, בלי לשלוח בקשות.
 את הגרפים היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png` (לגרף הצוות) או את טקסט ה־Mermaid. כדי ליצור את התמונה מחדש:
 
 ```
