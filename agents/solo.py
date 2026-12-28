@@ -33,6 +33,9 @@ class SoloAgent(PenTester, Developer, Tester):
     def check_final(self, action, state):
         return ROLES[phase(state)].check_final(self, action, state)
 
+    def check_answer(self, action, state):
+        return ROLES[phase(state)].check_answer(self, action, state)
+
     def check_clarify(self, action, state):
         return ROLES[phase(state)].check_clarify(self, action, state)
 

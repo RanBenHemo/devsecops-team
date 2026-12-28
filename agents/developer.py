@@ -61,6 +61,14 @@ class Developer(BaseAgent):
             state["feedback"] = feedback
         return self.run(state)
 
+    def check_answer(self, action, state):
+        """Refuse a proposal that names another finding (for example the rule id of Bandit)."""
+        proposal, expected_id = action.get("proposal"), state["finding"]["id"]
+        if not isinstance(proposal, dict) or proposal.get("finding_id") == expected_id:
+            return None
+        return (f"This answer was not accepted. Its finding_id is {proposal.get('finding_id')!r}, but the id of this "
+                f"finding is {expected_id!r}. Send your proposal for this finding now, with finding_id {expected_id!r}.")
+
     def check_final(self, action, state):
         proposal = action.get("proposal")
         if not isinstance(proposal, dict):

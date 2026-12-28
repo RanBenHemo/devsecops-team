@@ -224,12 +224,13 @@ def test_an_unknown_action_goes_through_invalid(monkeypatch, action, reason):
 
 def test_a_final_that_breaks_a_rule_goes_through_invalid(monkeypatch):
     state = {"file_path": "samples/login.py", "observations": []}
-    final = {"kind": "final", "report": {"findings": []}}
-    run = both_loops(lambda: PenTester(PlanModel(final)), state)
+    # After both tools, so the final is not refused as too early: it breaks another rule.
+    actions = (analyze(), bandit("samples/login.py"), {"kind": "final", "report": {"findings": []}})
+    run = both_loops(lambda: PenTester(PlanModel(*actions)), state)
 
     assert run["status"] == "invalid_action"
-    assert run["result"].startswith("final before running both tools")
-    assert nodes_of(PenTester(PlanModel(final)), state) == ["decide", "invalid"]
+    assert run["result"].startswith("final drops findings")
+    assert nodes_of(PenTester(PlanModel(*actions)), state) == ["decide", "execute", "decide", "execute", "decide", "invalid"]
 
 
 def test_the_same_successful_call_goes_through_stop_loop(monkeypatch):

@@ -110,7 +110,7 @@ def test_approve_while_a_check_failed_is_blocked_and_becomes_human():
 
 
 def test_approve_without_running_the_checks_is_blocked():
-    verification = verify(PlanModel(final("approve")), GOOD_SQL)["result"]["verifications"][0]
+    verification = verify(PlanModel(final("approve"), final("approve")), GOOD_SQL)["result"]["verifications"][0]
 
     assert verification["verdict"] == "human"
     assert "rescan did not run" in verification["feedback"]
@@ -120,7 +120,7 @@ def test_approve_without_running_the_checks_is_blocked():
 def test_approve_using_checks_of_another_copy_is_blocked():
     other = {"kind": "tool", "name": "rescan", "args": {"copy_id": "run-ffffffff"}}
 
-    verification = verify(PlanModel(other, TESTS, final("approve")), GOOD_SQL)["result"]["verifications"][0]
+    verification = verify(PlanModel(other, TESTS, final("approve"), final("approve")), GOOD_SQL)["result"]["verifications"][0]
 
     assert verification["verdict"] == "human"
     assert "rescan did not run" in verification["feedback"]  # the other copy's result is ignored
@@ -155,7 +155,7 @@ def test_bad_finals_are_invalid_actions(bad_final, problem):
 def test_tester_asking_for_other_tools_is_not_allowed(name, args):
     asks = {"kind": "tool", "name": name, "args": args}
 
-    run = verify(PlanModel(asks, final("human", "could not check")), GOOD_SQL)
+    run = verify(PlanModel(asks, *[final("human", "could not check")] * 2), GOOD_SQL)
 
     assert run["runs"][0]["trace"][0]["observation"] == failure("tool_not_allowed", 0)
 

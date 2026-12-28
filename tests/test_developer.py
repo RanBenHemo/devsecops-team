@@ -194,7 +194,7 @@ def test_each_proposal_is_a_separate_diff_against_the_original():
     ({"kind": "final", "text": "done"}, "no proposal"),
 ])
 def test_bad_proposal_is_invalid_action(bad_final, problem):
-    run = fix(PlanModel({"F2": [bad_final]}), SQL)
+    run = fix(PlanModel({"F2": [bad_final, bad_final]}), SQL)
 
     assert run["status"] == "invalid_action"
     assert run["runs"][0]["status"] == "invalid_action"
