@@ -403,19 +403,23 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 מריץ את `review` על 13 המקרים של `eval/cases.json`, לצוות ולסוכן היחיד, ומשווה כל תוצאה לתוצאה הצפויה.
 לכל צוות נכתב קובץ `eval/results-<model>-<team>-<תאריך>-<שעה>.json`, ובסוף מודפסת טבלה קצרה.
+התוצאות של הריצות השמורות, ומה הן מראות: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ```
 # Windows
 .venv\Scripts\python.exe eval/run_eval.py --model scripted
-.venv\Scripts\python.exe eval/run_eval.py --model llm --team both
+.venv\Scripts\python.exe eval/run_eval.py --model llm --team team
+.venv\Scripts\python.exe eval/run_eval.py --model llm --team single --max-solo-requests 55
 
 # macOS / Linux
 .venv/bin/python eval/run_eval.py --model scripted
-.venv/bin/python eval/run_eval.py --model llm --team both
+.venv/bin/python eval/run_eval.py --model llm --team team
+.venv/bin/python eval/run_eval.py --model llm --team single --max-solo-requests 55
 ```
 
 - ‏`--model scripted` לא צריך מפתח ולא שולח בקשות. הוא בודק את ה־pipeline, לא את שיקול הדעת של מודל. שני מקרים (`context_far.py` ו־`shell_near_constant.py`) צפויים להיכשל בו.
 - ‏`--model llm` שולח בקשות אמיתיות. ריצה אחת של הצוות צפויה לשלוח כ־39 בקשות ל־OpenRouter, ולכן מריצים את הצוות פעם אחת ביום (UTC). הסוכן היחיד עובד עם Groq, וריצה אחת שלו לא נכנסת ביום אחד במסלול החינמי.
+- **עם מודל אמיתי מריצים את הצוות ואת הסוכן היחיד בשתי פקודות נפרדות, ולא יחד.** ‏`--team both` צפוי לשלוח כ־156 בקשות ל־Groq, והמכסה החינמית היא 100 ביום.
 - **הסוכן היחיד על פני כמה ימים:** מריצים עם `--team single --max-solo-requests 55`, ובכל יום נוסף מוסיפים `--resume` ואת קובץ התוצאות. מקרים שהסתיימו לא רצים שוב, גם אם נכשלו:
 
   ```
