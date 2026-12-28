@@ -513,6 +513,10 @@ flowchart LR
 
 ‏`eval/run_eval.py` (שלב 25) מייבא את `main.py`, ‏`config.py`, ‏`reports.py`, ‏`models/llm_adapter.py` ו־`models/llm_solo.py`. רק `tests/test_eval.py` מייבא אותו.
 
+`extras/sarif.py` (שלב 33) מייבא רק את `config.py` ואת `reports.py`. רק `tests/test_sarif.py` מייבא אותו.
+
+**אף קובץ ליבה לא מייבא את `eval` או את `extras`.** ‏`tests/test_core_imports.py` בודק את זה בכל קובץ `.py` בשורש, ב־`agents/`, ב־`tools/` וב־`models/`.
+
 `tools/mocks.py` מיובא רק מהטסטים ומ־`main.py`, בשביל דגל ההדגמה `--simulate-transient`. אף סוכן ואף מודל לא מייבא אותו, וטסט בודק את זה.
 
 בתוך `samples/behavior/`, קובצי הטסט מייבאים את `behavior_helpers.py`, ו־`conftest.py` נותן להם fixtures.
@@ -520,152 +524,158 @@ flowchart LR
 
 ## 3. כל הקבצים
 
+**ליבה** היא מה ששנינו מסבירים שורה אחר שורה; **הרחבה** היא רעיון מפרויקט אחר; **עזר** הוא טסטים, מסמכים, דוגמאות וסקריפטים.
+
 הטבלה לא כוללת את `.venv`, `.work`, `__pycache__`, `.claude` ואת `.env`, שלא נמצא ב־git.
 
-| קובץ | מה הוא עושה | בעלים |
-|---|---|---|
-| `main.py` | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` הקובץ אופציונלי: בלי קובץ שמיש הגרף שואל (‏`interrupt`), בטרמינל התשובה נקראת מ־stdin, ואחרת השאלה מודפסת וקוד היציאה הוא 4. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
-| `trace_file.py` | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
-| `orchestrator.py` | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
-| `solo_flow.py` | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
-| `reports.py` | בונה את רשימת כל הממצאים ואת כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
-| `config.py` | כל ההגדרות: ספקים, הספק של הסוכן היחיד (`SOLO_PROVIDER`), מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
-| `state.py` | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
-| `deadline.py` | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
-| `agents/__init__.py` | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
-| `agents/base_agent.py` | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_answer`, ‏`check_final`, ‏`check_clarify`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. ‏`ended_in()` כותב את הטקסט של ריצה שלא הסתיימה (`pen_tester: budget_exhausted`), עם ה־result בסוגריים רק כשיש כזה; ‏`orchestrator.py` ו־`developer.py` משתמשים בו. | ⚙️ |
-| `agents/agent_graph.py` | לולאת הסוכן כ־subgraph של LangGraph (סעיף 1ו): ‏`AgentState` עם reducers, הצמתים `decide` ו־`execute`, חמשת צמתי הסיום, ה־route maps ‏`AFTER_DECIDE` ו־`AFTER_EXECUTE`, ‏`recursion_limit`, זיהוי חזרה (`done_calls`), ושאלה או תשובה שנדחתה, פעם אחת בריצה (`refused_before`). | ⚙️ |
-| `lesson4_loop/__init__.py` | הופך את `lesson4_loop/` לחבילה, כדי שהטסטים יוכלו לייבא את הלולאה הישנה. | ⚙️ |
-| `lesson4_loop/base_agent_loop.py` | לולאת ה־`while` של שיעור 4, כפי שהייתה ב־`base_agent.py` לפני M2-1, בלי שינוי (חוץ מהערה בראש הקובץ). להשוואה בלבד: האפליקציה לא משתמשת בה. | ⚙️ |
-| `agents/pen_tester.py` | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. ‏`check_clarify` ו־`check_answer` דוחים שאלה או תשובה שבאה לפני ששני הכלים רצו. | 🔴 |
-| `agents/developer.py` | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. ‏`check_answer` דוחה הצעה עם `finding_id` של ממצא אחר. | 🔵 |
-| `agents/tester.py` | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. ‏`check_answer` דוחה כל verdict שבא לפני ששתי הבדיקות רצו על העותק. | 🟢 |
-| `agents/solo.py` | הסוכן היחיד: יורש משלושת הסוכנים, ובכל ריצה מפעיל את הבדיקות של השלב (`scan`, ‏`fix`, ‏`verify`). | ⚙️ |
-| `models/__init__.py` | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
-| `models/base.py` | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
-| `models/llm_adapter.py` | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות, המתנה לפי טוקנים ב־Groq ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. ‏`model_env` קובע איזה משתנה בוחר את המודל (הסוכן היחיד: `SOLO_MODEL`). | ⚙️ |
-| `models/llm_common.py` | קוד משותף למודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
-| `models/llm_pen_tester.py` | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). ההודעות נבנות ב־`scan_messages`, שגם הסוכן היחיד משתמש בה. | 🔴 |
-| `models/llm_developer.py` | ה־prompt של developer והמודל שמדבר עם Gemini. ההודעות נבנות ב־`fix_messages`, שגם הסוכן היחיד משתמש בה. | 🔵 |
-| `models/llm_tester.py` | ה־prompt של tester והמודל שמדבר עם OpenRouter. ההודעות נבנות ב־`verify_messages`, שגם הסוכן היחיד משתמש בה. | 🟢 |
-| `models/llm_solo.py` | המודל האמיתי של הסוכן היחיד: prompt אחד עם חלק לכל שלב (`SCAN`, ‏`FIX`, ‏`VERIFY`), השלב נבחר עם `phase`, והמשימה נבנית בפונקציות של הצוות. הספק מ־`SOLO_PROVIDER` והמודל מ־`SOLO_MODEL` (סעיף 1ה). | ⚙️ |
-| `models/scripted.py` | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. ה־developer המדומה מתקן צורות פשוטות של שלושת החוקים (משתנה סביבה, פרמטר `?`, רשימת מילים בלי shell) ומדלג על השאר עם הסיבה. | ⚙️ |
-| `tools/__init__.py` | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
-| `tools/registry.py` | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
-| `tools/errors.py` | טבלת קודי השגיאה (`retryable` והודעה קצרה), המחלקה `ToolError` כמו בשיעור 4, ו־`failure`, שבונה את תוצאת השגיאה המובנית. | ⚙️ |
-| `tools/contracts.py` | החוזה של כל כלי (גם apply): תיאור, סוג (read/compute/runs_code/write), סוכנים מורשים, timeout, ‏max_attempts, מגבלות, ומודלי pydantic לקלט ולפלט. ‏`validate_input` בודק טיפוסים, ואז ערכים (נתיב בפרויקט, `.py`, טווח שורות, גודל שינוי, עותק קיים). | ⚙️ |
-| `tools/analyze_code.py` | ניתוח סטטי עם `ast` לשלושה חוקים: CWE-89, CWE-798 ו־CWE-78. tester משתמש בו גם ב־`rescan`. | 🔴 |
-| `tools/run_bandit.py` | מריץ את Bandit על קובץ אחד בתהליך נפרד, עם timeout וסביבת allowlist, ומשאיר רק חומרה וביטחון MEDIUM ומעלה. tester משתמש בו גם ב־`rescan`. | 🔴 |
-| `tools/findings.py` | ‏`merge_findings` מאחד ממצאים של שני הכלים לפי שורה ו־CWE. גם `rule_names` ו־`only_bandit`. | 🔴 |
-| `tools/patch_tools.py` | `read_snippet` ו־`make_diff`, שעובדים על עותק בזיכרון. `apply_changes` משותף גם ליצירת העותקים ול־apply, ומסרב לשינויים חופפים. | 🔵 |
-| `tools/verify_tools.py` | `rescan` (שני הכלים, על המקור ועל העותק), `run_behavior_tests`, ואיסוף תוצאות הבדיקות מתוך תוצאות הכלים (`collect_checks`, שסופר רק קריאות לכלים, ולא שאלה או תשובה שנדחתה). | 🟢 |
-| `tools/apply_fixes.py` | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ, בכתיבה אטומית (קובץ זמני ואז `os.replace`). רק אדם מריץ אותו: לחוזה שלו אין אף סוכן מורשה, הוא לא ב־registry, ו־`main.py` בודק את החוזה לפני הקריאה. | ⚙️ |
-| `tools/mocks.py` | כלים מזויפים ומזריקי כשלים לטסטים: `MOCK_Tool`, ‏`MOCK_transient` (נכשל עם שגיאה זמנית ואז מריץ את הכלי האמיתי), `MOCK_failing` ו־`MOCK_spy` (רק רושם קריאות). לכל שם יש `MOCK`, והשורה הראשונה בקובץ אומרת שהוא רק לטסטים ולהדגמה. הוא אף פעם לא ב־allowlist. | 🧪 |
-| `tools/workspace.py` | ‏`read_source`: קורא קובץ בשביל מצב `full`, עם אותן בדיקות של הכלים, ומחזיר None אם הוא לא מותר. יוצר ומוחק עותקים: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). בזמן `review` הם ב־`.work/<run_id>/run-<id>/` (`start_run` / `end_run`), ומחוץ לה ב־`.work/run-<id>/`. ‏`copy_id` נחפש רק בתיקייה של הריצה הנוכחית. כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
-| `samples/login.py` | קובץ דוגמה עם שלוש חולשות ידועות. | 🧪 |
-| `samples/injection.py` | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
-| `samples/clean.py` | קובץ דוגמה בלי חולשות. | 🧪 |
-| `samples/bandit_cases.py` | קובץ דוגמה עם חמש חולשות שרק Bandit מוצא: `eval`, ‏`pickle.loads`, ‏`yaml.load`, ‏md5 לסיסמאות ו־`verify=False`. | 🧪 |
-| `samples/context_far.py` | קובץ דוגמה לשלב M5: `shell=True` בשורה 24, אבל הפקודה תמיד קבוע (שורות 5–6, 39, 43), רחוק מה־context של הממצא. הצפוי: `false_positive`. הוא גם מקרה הערכה, שצפוי להיכשל במודל המדומה. | 🧪 |
-| `samples/notes.txt` | קובץ שאינו Python, לבדיקת השגיאה `unsupported_language`. ב־`review` הוא עוצר ב־`interrupt`, ולכן הוא לא מקרה הערכה. | 🧪 |
-| `samples/sql_fstring.py` | מקרה הערכה (שלב 24): ‏CWE-89 ב־f-string בתוך `execute()`, שורה 11. הצפוי: `real` וכרטיס `ready`. | 🧪 |
-| `samples/sql_safe_param.py` | מקרה הערכה: שאילתות עם `?` בלבד. הצפוי: אין ממצא. | 🧪 |
-| `samples/secret_attr.py` | מקרה הערכה: ‏CWE-798, מפתח בתכונה של מחלקה, שורה 8. הצפוי: `real` וכרטיס `ready`. | 🧪 |
-| `samples/secret_env.py` | מקרה הערכה: הסודות נקראים מ־`os.environ`. הצפוי: אין ממצא. | 🧪 |
-| `samples/shell_list_args.py` | מקרה הערכה: ‏`subprocess.run([...])` בלי shell. הצפוי: אין ממצא. | 🧪 |
-| `samples/shell_near_constant.py` | מקרה הערכה: ‏`cmd` קבוע בשורה 7, ‏`shell=True` בשורה 9. הצפוי: `false_positive` ואין כרטיס. נכשל במכוון במודל המדומה, שתמיד אומר `real`. | 🧪 |
-| `samples/two_findings.py` | מקרה הערכה: ‏CWE-89 בשורה 7 ו־CWE-78 בשורה 11. הצפוי: שניהם `real` ו־`ready`. | 🧪 |
-| `samples/syntax_error.py` | מקרה הערכה: קובץ שלא מתפרש (שורה 8). הצפוי: דוח `error` בלי ממצאים. | 🧪 |
-| `eval/cases.json` | 13 מקרי ההערכה, אחד לכל קובץ דוגמה (בלי `notes.txt`): ‏`file`, ‏`kind`, ‏`expected_status`, ‏`expected_findings` (שורה, CWE, verdict), ‏`expected_cards` (שורה, CWE, סטטוס), ‏`expected_stop_reason` ו־`scripted_expected_to_fail`. כל תוצאה צפויה נבדקה בהרצה של הסורקים ושל `review` מדומה. בשני מקרי ה־`false_positive` המודל המדומה טועה, ולכן הם נבדקו עם מודל מזויף שעונה `false_positive`. | 🧪 |
-| `eval/run_eval.py` | הרצת ההערכה (שלב 25): ‏`--model` (‏`scripted` או `llm`), ‏`--team` (‏`team`, ‏`single` או `both`, ברירת המחדל), ‏`--runs N`, ‏`--cases PATH`, ‏`--max-requests N`, ולסוכן היחיד גם `--max-solo-requests N` ו־`--resume PATH` (שלב 26b). מריץ את `main.py review` על כל מקרה, משווה לצפוי, סופר TP, ‏FN, ‏TN ו־FP, וכותב קובץ תוצאות אחרי כל מקרה. קוד יציאה 0 כשהכל הסתיים, 2 כשמשהו נעצר. | 🧪 |
-| `eval/results-<model>-<team>-<תאריך>-<שעה>.json` | קובץ תוצאות לכל צוות: כותרת (`REAL-MODEL RUN` או `SCRIPTED`, שמות המודלים, זמן מקומי ו־UTC), כל מקרה עם הצפוי, מה שהתקבל וההבדלים, והסיכום של כל ריצה. קובצי `results-llm-*` הם ריצות עם מודלים אמיתיים, ושני קובצי `results-scripted-*` הם ריצות מדומות. | 🧪 |
-| `samples/EXPECTED.md` | הממצאים הצפויים לכל קובץ דוגמה. | 🧪 |
-| `samples/behavior/conftest.py` | טוען את הקוד הנבדק ומחליף כל דרך להריץ תהליך ב־recorder. | 🧪 |
-| `samples/behavior/behavior_helpers.py` | עזרים שבודקים אם פקודה שנרשמה עוברת דרך shell, ומה המילים שלה. | 🧪 |
-| `samples/behavior/test_login_works.py` | ההתנהגות הרגילה של login.py, שצריכה לעבור על המקור ועל תיקון טוב. | 🧪 |
-| `samples/behavior/test_login_attack.py` | שלוש ההתקפות על login.py, אחת לכל חוק: נכשלות על המקור ועוברות על תיקון טוב. | 🧪 |
-| `samples/behavior/test_injection_works.py` | ההתנהגות הרגילה של injection.py. | 🧪 |
-| `samples/behavior/test_injection_attack.py` | ההתקפה על injection.py. | 🧪 |
-| `samples/behavior/test_bandit_cases_works.py` | ההתנהגות הרגילה של bandit_cases.py. אין לו קובץ attack. | 🧪 |
-| `samples/behavior/test_sql_fstring_works.py`, ‏`test_sql_fstring_attack.py` | ההתנהגות הרגילה של sql_fstring.py, וההתקפה `sql_concat` (קלט `x' OR '1'='1` מחזיר את כל ההזמנות). | 🧪 |
-| `samples/behavior/test_secret_attr_works.py`, ‏`test_secret_attr_attack.py` | ההתנהגות הרגילה של secret_attr.py (ה־URL של התחזית), וההתקפה `hardcoded_secret` (המפתח לא בקוד). | 🧪 |
-| `samples/behavior/test_two_findings_works.py`, ‏`test_two_findings_attack.py` | ההתנהגות הרגילה של two_findings.py, וההתקפות `sql_concat` ו־`shell_injection`, אחת לכל חוק. | 🧪 |
-| `tests/__init__.py`, ‏`tests/tools/__init__.py` | קבצים ריקים, כדי ש־pytest יבדיל בין `tests/test_run_bandit.py` ל־`tests/tools/test_run_bandit.py`, שיש להם אותו שם. | ⚙️ |
-| `tests/tools/conftest.py` | ה־fixtures של טסטי הכלים: `run_tool` (קורא לכלי דרך `registry.execute`, כמו סוכן) ו־`waits` (רושם את ההמתנות בין ניסיונות במקום לחכות). | 🧪 |
-| `tests/tools/helpers.py` | עזרים לטסטי הכלים: ארבעת סוגי הקלט השגוי, סוכן שאינו מורשה לכל כלי, ועותק מתוקן של login.py. | 🧪 |
-| `tests/tools/test_<tool>.py` | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
-| `tests/tools/test_mocks.py` | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
-| `tests/conftest.py` | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
-| `tests/test_ask_user.py` | טסטים ל־M2-2: ה־reducers (כל צומת מחזיר רק את החדש, ‏`node_log` רשומה לכל הרצה, ‏`not_done` לא מוכפל), ‏`file_problem` (כולל `../../etc/passwd`, נתיב מוחלט מחוץ לפרויקט ותו NUL), ‏`interrupt` לפני כל כלי ובלי תופעות לוואי, ‏`resume` על אותו `thread_id`, תשובה ריקה, עד 3 שאלות, deadline חדש אחרי ההמתנה, שתי ריצות שמחכות ונגמרות בנפרד, ‏`main.py review` עם קוד 4 ובטרמינל, וה־Mermaid בסעיף 1א זהה לקוד. | 🧪 |
-| `tests/test_agent_graph.py` | טסטים ל־subgraph של הסוכן (M2-1): שקילות ללולאה של שיעור 4 בריצת הצוות על שלוש דוגמאות (ה־dict של המודל, ה־trace, הסטטוסים, התוצאות ו־`on_step`/`on_end`), כל סטטוס דרך צומת הסיום שלו, ‏`LLMError` אחרי ה־deadline ← `stop_budget`, שאלה שנדחתה (לפני כלי ואחרי כלי אחד, שאלה שנייה, אחרי שני הכלים, שאלה עם `name` ו־`args` של כלי, והתקציב), ניסיון שנכשל עולה צעד, התקציב עוצר לפני `recursion_limit` (‏`max_steps` 1 ו־5), אין checkpoint של subgraph בגרף הצוות, וה־Mermaid בסעיף 1ו זהה לקוד. | 🧪 |
-| `tests/test_answer_refused.py` | טסטים לשלב 35, לכל תפקיד ולסוכן היחיד: תשובה מוקדמת או עם מזהה של ממצא אחר נדחית, המודל ממשיך נכון והריצה נגמרת טוב (גם `review` שלם שבו כל סוכן טועה פעם אחת ומגיע לכרטיס `ready`). גם דחייה אחת לכל היותר בריצה, הטעות השנייה מסתיימת כמו לפני הכלל, שאר השגיאות עדיין `invalid_action`, תשובה שנדחתה עם `name`, ‏`args` או `copy_id` לא נספרת ככלי או כבדיקה, ו־`--trace-out`. | 🧪 |
-| `tests/test_paths.py` | ארבעת המסלולים של M2-3, עם המודל המדומה: הצלחה, מידע חסר (`interrupt` ואז `resume`), כשל זמני (ניסיון חוזר ואז הצלחה, וגם כל הניסיונות נכשלים) ומיצוי תקציב. גם עצירה והמשך עם שתי שיחות, ושה־traces ב־`docs/traces/path_*.json` זהים לריצה חדשה. | 🧪 |
-| `tests/test_milestone2_demo.py` | טסטים לדמואים של המחברת ב־`scripts/milestone2_demo.py` (כולל `paths_demo()` עם הניסיונות של `run_bandit`, ו־`evaluation_demo()`), ולציור ה־subgraph של הסוכן. | 🧪 |
-| `tests/test_agent.py` | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. גם `ended_in()`: בלי "(None)" כשאין result. | 🧪 |
-| `tests/test_traces.py` | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, ה־`decision` של שאלה שנדחתה (של תשובה שנדחתה: `tests/test_answer_refused.py`), בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
-| `tests/test_context_compare.py` | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
-| `tests/test_solo.py` | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, שאלה שנדחית רק ב־`scan`, ‏apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. עם `--model llm` ובלי מפתח, הריצה נעצרת בלי אף בקשה. | 🧪 |
-| `tests/test_llm_solo.py` | טסטים למודל האמיתי של הסוכן היחיד, עם לקוח מזויף: אותו prompt בכל שלב, שורת השלב ואחריה המשימה של הצוות, פענוח JSON, תשובה לא תקינה ← `invalid_action`, ברירת המחדל Groq עם `openai/gpt-oss-120b`, ‏`SOLO_PROVIDER` ו־`SOLO_MODEL`, וספק לא מוכר ← קוד 2. | 🧪 |
-| `tests/test_team_messages.py` | בודק שההודעות של שלושת מודלי הצוות לא השתנו, תו בתו, מול `tests/team_messages.json`, שנכתב מהקוד לפני שלב 23. | 🧪 |
-| `tests/team_messages.json` | ההודעות של שבעה מצבים קבועים (pen_tester, ‏developer, ‏tester), כפי שהקוד בנה אותן לפני שלב 23. | 🧪 |
-| `tests/test_analyze_code.py` | טסטים לחוקי הניתוח הסטטי. | 🧪 |
-| `tests/test_behavior_samples.py` | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב, גם לשלושת קובצי ההערכה שצפוי להם `ready` (‏`sql_fstring`, ‏`secret_attr`, ‏`two_findings`). בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
-| `tests/test_eval_cases.py` | בודק את הצורה של `eval/cases.json`: לפחות 10 מקרים, קובץ קיים לכל מקרה ובלי `notes.txt`, שדות וערכים מוכרים, ‏`kind` שמתאים לתוצאות, כרטיס רק לממצא `real`, מקרה אמיתי לכל אחד משלושת ה־CWE ומקרה בטוח לכל אחד, שרק מקרי ה־`false_positive` צפויים להיכשל במודל המדומה, ושיש `expected_stop_reason` רק למקרה השגיאה. | 🧪 |
-| `tests/test_eval.py` | טסטים ל־`eval/run_eval.py`: התאמה והבדלים, הספירה לכל ממצא, הסיכומים על תוצאה שנכתבה ביד, המדד (12 מתוך 13), הערכת הבקשות, העצירה בתקרה וב־429 (גם 429 שעובר את כל הדרך מ־`main.py`), מפתח חסר, קובץ דוגמה שהשתנה, המשך ריצה של הסוכן היחיד ביום אחר (`--resume`), המכסה היומית שלו, מגבלת הזמן של כל צוות, וריצה מדומה אמיתית של שלושה מקרים לשני הצוותים. בלי רשת. | 🧪 |
-| `tests/test_config.py` | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
-| `tests/test_deadline.py` | טסטים למגבלת הזמן של הריצה, עם שעון מזויף. | 🧪 |
-| `tests/test_developer.py` | טסטים לאכיפה של developer, ולתיקונים של ה־developer המדומה: שלושת החוקים ב־login.py, ‏injection.py בתוך המגבלות של developer, ‏f-string, והצורות שהוא מדלג עליהן. | 🧪 |
-| `tests/test_findings.py` | טסטים לאיחוד הממצאים, לכך שרק pen_tester מריץ את Bandit, ולכך שכל הממצאים ב־bandit_cases הם של Bandit בלבד. | 🧪 |
-| `tests/test_llm_adapter.py` | טסטים ללקוח ה־HTTP: retry, מרווח, ההמתנה לפי טוקנים (סריקות ברצף נשארות מתחת ל־8,000 טוקנים ול־10 בקשות בדקה), timeout קשיח ושגיאות, ברירת המחדל של ה־tester, ומתי הפעולה שבסוף `reasoning` קודמת ל־`content`. | 🧪 |
-| `tests/test_llm_developer.py` | טסטים למודל ה־LLM של developer, עם לקוח מזויף. | 🧪 |
-| `tests/test_llm_pen_tester.py` | טסטים למודל ה־LLM של pen_tester, עם לקוח מזויף, כולל ה־"Application note" (`progress`) ומה שהמודל רואה אחרי שאלה שנדחתה. | 🧪 |
-| `tests/test_orchestrator.py` | טסטים לגרף: retry ואז approve, 3 ניסיונות, הצעה חוזרת, deadline, סדר הכרטיסים ושדותיהם, רשימת כל הממצאים בדוח, `complete` כשכולם `false_positive`, ו־review שלא משנה את `samples/`. ממצא של Bandit בלבד: ניסיון אחד ותמיד `needs_you`. | 🧪 |
-| `tests/test_apply.py` | טסטים ל־apply על עותק בתוך `.work/`: כל הסירובים (כולל דוח פגום), וכתיבה של הקובץ שנבחר בלבד. | 🧪 |
-| `tests/test_main.py` | טסטים לשורת הפקודה: דגלים, קודי יציאה (גם 2 על קריסה), trace, ומפתחות שלא מופיעים בפלט. | 🧪 |
-| `tests/test_models.py` | טסטים למודל מבוסס החוקים של pen_tester. | 🧪 |
-| `tests/test_patch_tools.py` | טסטים ל־`read_snippet` ול־`make_diff`, כולל hash של הקובץ המקורי. | 🧪 |
-| `tests/test_registry.py` | טסטים ל־allowlist, לטיפוסים ולנתיבים. | 🧪 |
-| `tests/test_contracts.py` | טסטים לחוזים: החוזה המלא של כל כלי, allowlist בלי apply, סדר הבדיקות, קלט רע שנחסם לפני שהכלי רץ, שם השדה בשגיאה, החוזה של apply ב־`main.py`, ושכל תוצאה (הצלחה ושגיאה) מתאימה לסכמת הפלט. בודק גם ש־`docs/TOOLS.md` מעודכן. | 🧪 |
-| `tests/test_run_bandit.py` | טסטים ל־`run_bandit`: עם Bandit האמיתי, ועם תהליך מזויף לשגיאות, timeout (‏`ToolError` זמני) וסביבה. | 🧪 |
-| `tests/test_failures.py` | טסטים ל־M2 בשמות של שיעור 4: `test_transient_error_is_retried_then_succeeds`, ‏`test_permanent_error_fails_without_retry`, ניסיונות שנגמרים, ניסיון שעולה צעד, תקציב שנגמר באמצע, P3 החדש, וכתיבה אטומית של apply. | 🧪 |
-| `tests/test_state.py` | טסטים לצורות הנתונים. | 🧪 |
-| `tests/test_runs.py` | טסטים ל־M4: שתי ריצות על אותו גרף מקומפל (‏`thread_id` שונה) לא מתערבבות, שתי ריצות על אותו קובץ מקבלות מזהים, עותקים ודוחות נפרדים, כל ריצת סוכן מתחילה בהיסטוריה ריקה, ריצה לא מגיעה לעותקים של ריצה אחרת, ו־`run_id` לא מגיע למודל ולא מתקבל ממנו. | 🧪 |
-| `tests/test_tester.py` | טסטים לאכיפה של tester: approve חסום, retry בלי feedback, ותיקיות ריצה. | 🧪 |
-| `tests/test_tester_models.py` | טסטים למודלים של tester ולאיסוף הבדיקות. | 🧪 |
-| `tests/test_verify_tools.py` | טסטים לעותקים, ל־`rescan` (גם עם ממצאים של Bandit), ל־`run_behavior_tests`, לסביבה ול־timeout. בדיקת הסביבה מתירה גם `LC_CTYPE` ו־`LC_ALL`, ש־Python עצמו מוסיף על Linux. | 🧪 |
-| `pytest.ini` | מגדיר ש־pytest יריץ רק את `tests/` ויוכל לייבא מודולים משורש הפרויקט. | ⚙️ |
-| `requirements.txt` | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
-| `.env.example` | שמות המפתחות, שמות המודלים האופציונליים, ו־`SOLO_PROVIDER` ו־`SOLO_MODEL` של הסוכן היחיד, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
-| `colab/devsecops_final.ipynb` | המחברת היחידה בריפו (המחברות של אבני הדרך נשארות בתגיות `milestone-1` ו־`milestone-2`). בכל כותרת כתוב אם מריצים את הסעיף לפני השיעור או חי. התאים: clone של התג `presentation` והדפסת ה־commit, התקנה, טסטים (רק שורת הסיכום), שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, ארבעת המסלולים מה־traces השמורים (`paths_demo()`), טבלת ריצות ההערכה (`evaluation_demo()`), שתי שיחות עם `thread_id` שונה, ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
-| `.gitignore` | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/`, ‏`.claude/tmp/` ו־`.DS_Store`. | ⚙️ |
-| `.github/workflows/tests.yml` | ‏CI ב־GitHub Actions: ‏`pytest -q` על `ubuntu-latest` עם Python 3.12 ו־3.13, בכל push ובכל PR. מתקין רק את `requirements.txt`, ובלי מפתחות או secrets, כי כל הטסטים רצים עם המודלים המדומים. | ⚙️ |
-| `README.md` | הוראות התקנה והרצה בעברית, עם שני השמות, כפתור "Open in Colab", תג ה־CI ("tests"), פקודת macOS/Linux ליד כל פקודת Windows, ומפה ממבנה ה־`src/` של דף הדרישות למבנה שלנו. | ⚙️ |
-| `CLAUDE.md` | מפנה ל־`AGENTS.md`. | ⚙️ |
-| `AGENTS.md` | הכללים של הפרויקט ל־Claude, כולל הדרישה שהקוד ירוץ גם על Linux ב־Colab עם Python 3.12 ו־3.13. | ⚙️ |
-| `docs/ARCHITECTURE.md` | המסמך הזה. | ⚙️ |
-| `docs/TOOLS.md` | טבלת החוזים וסכמות הקלט והפלט של כל כלי, באנגלית. נוצר מ־`tools/contracts.py`, ולא עורכים אותו ביד. | ⚙️ |
-| `docs/CHANGES.md` | השינויים מההצעה שאושרה, כל אחד עם הסיבה שלו (למשל P3 אחרי שלב M2). | ⚙️ |
-| `docs/traces/normal_run.json` | trace שמור של `review samples/login.py --model scripted`. נוצר בפקודה שב־README, וטסט בודק שהמבנה שלו זהה לריצה חדשה. | ⚙️ |
-| `docs/traces/transient_failure_run.json` | אותה ריצה עם `--simulate-transient run_bandit:1`: ב־`run_bandit` רואים ניסיון `timeout` ואז ניסיון שהצליח, והריצה ממשיכה עד הדוח. | ⚙️ |
-| `docs/traces/normal_run_llm.json` | trace של `review samples/login.py --model llm`. **ריצה של מודל אמיתי**: הכותרת אומרת את זה (`note`) ושומרת את `context_mode`. ריצה אחרת יכולה לקחת צעדים אחרים, ולכן אין טסט שמשווה אליו. | ⚙️ |
-| `docs/context_comparison.json` | תוצאות ההשוואה full מול reduced עם המודל האמיתי (סעיף 1ד), עם תווית `REAL-MODEL RUN`. | ⚙️ |
-| `docs/context_comparison_scripted.json` | אותה השוואה עם המודל המדומה: רק גדלים ושורות, `correct` הוא null. קובץ נפרד, כדי שאף פעם לא יתבלבל עם התוצאות האמיתיות. | ⚙️ |
-| `docs/traces/single_agent_run.json` | trace שמור של `review samples/login.py --team single --model scripted`. כל הצעדים של הסוכן `solo`, וטסט המבנה זהה לשני ה־traces האחרים. | ⚙️ |
-| `docs/traces/path_*.json` | ארבעת המסלולים של אבן דרך 2 (‏`success`, ‏`missing_info`, ‏`transient`, ‏`budget`): לכל הרצה של צומת, השם שלו והשינויים ב־State. נוצרים עם `scripts/make_path_traces.py`, וטסט ב־`tests/test_paths.py` בודק שהם זהים לריצה חדשה. | ⚙️ |
-| `docs/team_vs_single.json` | ההשוואה בין הצוות לסוכן היחיד על login.py, עם המודל המדומה בלבד (סעיף 1ה), עם תווית `SCRIPTED`. | ⚙️ |
-| `experiments/team_vs_single.py` | מריץ את `review samples/login.py --model scripted` עם ובלי `--team single`, בתורות (`--runs N`, ברירת מחדל 3), וכותב את `docs/team_vs_single.json`. | ⚙️ |
-| `experiments/context_compare.py` | הניסוי של שלב M5: `--model scripted|llm`, ‏`--runs N`, ‏`--out PATH`. שואל את pen_tester על `context_far.py` בשני המצבים ורושם מה נשלח ומה ענה. | ⚙️ |
-| `scripts/make_tools_doc.py` | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
-| `scripts/make_path_traces.py` | כותב את ארבעת ה־traces של המסלולים, `docs/traces/path_*.json`, מ־`graph.stream(..., stream_mode="updates")` עם המודל המדומה. מזהים, hash וזמנים מוחלפים בערכים קבועים, ולכן הקבצים זהים בכל הרצה. | ⚙️ |
-| `scripts/milestone2_demo.py` | הדמואים של המחברת, עם המודל המדומה: ‏`review_demo()` ו־`ask_user_demo()` (שניהם מדפיסים כמה שניות לקחו) ו־`two_conversations_demo()`. ‏`paths_demo()` קורא את ארבעת ה־traces השמורים, ומדפיס לכל מסלול את רצף הצמתים, את הניסיונות של `run_bandit` ואת סוף הריצה. ‏`evaluation_demo()` קורא את `eval/results-llm-*.json` בלי לשלוח בקשות, ומדפיס שורה לכל ריצה שה־`state` שלה `COMPLETE`. התווית כתובה ביד ב־`FIX_LABELS`, לפי שם הקובץ: לפני התיקון של שלב 32, אחריו, או אחרי שני התיקונים (`after both fixes`, גם שלב 35; עוד אין ריצה כזו). קובץ שלא ברשימה מקבל `not labelled`. | ⚙️ |
-| `scripts/draw_graph.py` | ‏`team_graph()` (הגרף של הצוות, עם המודלים המדומים), ‏`agent_graph()` (ה־subgraph של הסוכן) ו־`draw_graph()`, שכותב את `docs/graph.png` עם `draw_mermaid_png()`. צריך רשת (mermaid.ink); אם הציור נכשל, מדפיס את טקסט ה־Mermaid ויוצא עם 1. | ⚙️ |
-| `docs/graph.png` | הגרף של הצוות כתמונה, שנוצר עם `scripts/draw_graph.py`. המחברת מציגה אותו כשאין רשת. | ⚙️ |
-| `docs/milestone1.md` | סיכום אבן דרך 1 (עד 2 עמודים): החלטת ההרצה, סכמת ה־State, השוואת ההקשר, צוות מול סוכן יחיד, שינויים, שיעורים, מגבלות ומי עשה מה. | ⚙️ |
-| `docs/milestone2.md` | דוח ההתקדמות של אבן דרך 2 (עמוד אחד): מה בוצע, ארבעת המסלולים, מה נשאר, סיכונים, מדד ההצלחה ומי עשה מה. | ⚙️ |
-| `docs/lesson4_comparison.md` | ההשוואה לשיעור 4: לולאת ה־`while` ב־`lesson4_loop/` מול ה־subgraph ב־`agents/agent_graph.py`. מה השתנה, מה נהיה פשוט יותר ומה נהיה קשה יותר. | ⚙️ |
-| `docs/ai_usage.md` | נספח השימוש ב־AI: כלי ה־AI בפיתוח (מתוך `git log`, יומן Claude Code והשיחות ב־claude.ai) והמודלים שהסוכנים משתמשים בהם. | ⚙️ |
-| `docs/EVALUATION.md` | תוצאות ההערכה מתוך `eval/results-*.json`: המדד, שורה לכל ריצה (אמיתיות ומדומות בטבלאות נפרדות), כל מקרה שלא התאים והסיבה, צוות מול סוכן יחיד, ומגבלות. | ⚙️ |
-| `tests/test_draw_graph.py` | טסטים ל־`scripts/draw_graph.py` בלי רשת: כל הצמתים בגרף, ‏`draw_graph` שומר את ה־PNG שקיבל, ו־`main` מדפיס את טקסט ה־Mermaid כשהציור נכשל. | 🧪 |
+| קובץ | סוג | מה הוא עושה | בעלים |
+|---|---|---|---|
+| `main.py` | ליבה | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` הקובץ אופציונלי: בלי קובץ שמיש הגרף שואל (‏`interrupt`), בטרמינל התשובה נקראת מ־stdin, ואחרת השאלה מודפסת וקוד היציאה הוא 4. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
+| `trace_file.py` | ליבה | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
+| `orchestrator.py` | ליבה | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
+| `solo_flow.py` | ליבה | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
+| `reports.py` | ליבה | בונה את רשימת כל הממצאים ואת כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
+| `config.py` | ליבה | כל ההגדרות: ספקים, הספק של הסוכן היחיד (`SOLO_PROVIDER`), מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
+| `state.py` | ליבה | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
+| `deadline.py` | ליבה | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
+| `agents/__init__.py` | ליבה | קובץ ריק שהופך את `agents/` לחבילה. | ⚙️ |
+| `agents/base_agent.py` | ליבה | הסוכן הבסיסי: ‏`run()` מריץ את ה־subgraph של הסוכן (`agent_graph.py`) ומחזיר `status`, ‏`result` ו־`trace`. מריץ כלים רק דרך ה־registry (`run_tool`), ובסוף כל ריצה קורא ל־`on_end` עם הסטטוס. את `check_answer`, ‏`check_final`, ‏`check_clarify`, ‏`finish` ו־`finish_with_error` כל סוכן מגדיר לעצמו. ‏`ended_in()` כותב את הטקסט של ריצה שלא הסתיימה (`pen_tester: budget_exhausted`), עם ה־result בסוגריים רק כשיש כזה; ‏`orchestrator.py` ו־`developer.py` משתמשים בו. | ⚙️ |
+| `agents/agent_graph.py` | ליבה | לולאת הסוכן כ־subgraph של LangGraph (סעיף 1ו): ‏`AgentState` עם reducers, הצמתים `decide` ו־`execute`, חמשת צמתי הסיום, ה־route maps ‏`AFTER_DECIDE` ו־`AFTER_EXECUTE`, ‏`recursion_limit`, זיהוי חזרה (`done_calls`), ושאלה או תשובה שנדחתה, פעם אחת בריצה (`refused_before`). | ⚙️ |
+| `lesson4_loop/__init__.py` | עזר | הופך את `lesson4_loop/` לחבילה, כדי שהטסטים יוכלו לייבא את הלולאה הישנה. | ⚙️ |
+| `lesson4_loop/base_agent_loop.py` | עזר | לולאת ה־`while` של שיעור 4, כפי שהייתה ב־`base_agent.py` לפני M2-1, בלי שינוי (חוץ מהערה בראש הקובץ). להשוואה בלבד: האפליקציה לא משתמשת בה. | ⚙️ |
+| `agents/pen_tester.py` | ליבה | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. ‏`check_clarify` ו־`check_answer` דוחים שאלה או תשובה שבאה לפני ששני הכלים רצו. | 🔴 |
+| `agents/developer.py` | ליבה | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. ‏`check_answer` דוחה הצעה עם `finding_id` של ממצא אחר. | 🔵 |
+| `agents/tester.py` | ליבה | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. ‏`check_answer` דוחה כל verdict שבא לפני ששתי הבדיקות רצו על העותק. | 🟢 |
+| `agents/solo.py` | ליבה | הסוכן היחיד: יורש משלושת הסוכנים, ובכל ריצה מפעיל את הבדיקות של השלב (`scan`, ‏`fix`, ‏`verify`). | ⚙️ |
+| `models/__init__.py` | ליבה | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
+| `models/base.py` | ליבה | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
+| `models/llm_adapter.py` | ליבה | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות, המתנה לפי טוקנים ב־Groq ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. ‏`model_env` קובע איזה משתנה בוחר את המודל (הסוכן היחיד: `SOLO_MODEL`). | ⚙️ |
+| `models/llm_common.py` | ליבה | קוד משותף למודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
+| `models/llm_pen_tester.py` | ליבה | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). ההודעות נבנות ב־`scan_messages`, שגם הסוכן היחיד משתמש בה. | 🔴 |
+| `models/llm_developer.py` | ליבה | ה־prompt של developer והמודל שמדבר עם Gemini. ההודעות נבנות ב־`fix_messages`, שגם הסוכן היחיד משתמש בה. | 🔵 |
+| `models/llm_tester.py` | ליבה | ה־prompt של tester והמודל שמדבר עם OpenRouter. ההודעות נבנות ב־`verify_messages`, שגם הסוכן היחיד משתמש בה. | 🟢 |
+| `models/llm_solo.py` | ליבה | המודל האמיתי של הסוכן היחיד: prompt אחד עם חלק לכל שלב (`SCAN`, ‏`FIX`, ‏`VERIFY`), השלב נבחר עם `phase`, והמשימה נבנית בפונקציות של הצוות. הספק מ־`SOLO_PROVIDER` והמודל מ־`SOLO_MODEL` (סעיף 1ה). | ⚙️ |
+| `models/scripted.py` | ליבה | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. ה־developer המדומה מתקן צורות פשוטות של שלושת החוקים (משתנה סביבה, פרמטר `?`, רשימת מילים בלי shell) ומדלג על השאר עם הסיבה. | ⚙️ |
+| `tools/__init__.py` | ליבה | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
+| `tools/registry.py` | ליבה | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
+| `tools/errors.py` | ליבה | טבלת קודי השגיאה (`retryable` והודעה קצרה), המחלקה `ToolError` כמו בשיעור 4, ו־`failure`, שבונה את תוצאת השגיאה המובנית. | ⚙️ |
+| `tools/contracts.py` | ליבה | החוזה של כל כלי (גם apply): תיאור, סוג (read/compute/runs_code/write), סוכנים מורשים, timeout, ‏max_attempts, מגבלות, ומודלי pydantic לקלט ולפלט. ‏`validate_input` בודק טיפוסים, ואז ערכים (נתיב בפרויקט, `.py`, טווח שורות, גודל שינוי, עותק קיים). | ⚙️ |
+| `tools/analyze_code.py` | ליבה | ניתוח סטטי עם `ast` לשלושה חוקים: CWE-89, CWE-798 ו־CWE-78. tester משתמש בו גם ב־`rescan`. | 🔴 |
+| `tools/run_bandit.py` | ליבה | מריץ את Bandit על קובץ אחד בתהליך נפרד, עם timeout וסביבת allowlist, ומשאיר רק חומרה וביטחון MEDIUM ומעלה. tester משתמש בו גם ב־`rescan`. | 🔴 |
+| `tools/findings.py` | ליבה | ‏`merge_findings` מאחד ממצאים של שני הכלים לפי שורה ו־CWE. גם `rule_names` ו־`only_bandit`. | 🔴 |
+| `tools/patch_tools.py` | ליבה | `read_snippet` ו־`make_diff`, שעובדים על עותק בזיכרון. `apply_changes` משותף גם ליצירת העותקים ול־apply, ומסרב לשינויים חופפים. | 🔵 |
+| `tools/verify_tools.py` | ליבה | `rescan` (שני הכלים, על המקור ועל העותק), `run_behavior_tests`, ואיסוף תוצאות הבדיקות מתוך תוצאות הכלים (`collect_checks`, שסופר רק קריאות לכלים, ולא שאלה או תשובה שנדחתה). | 🟢 |
+| `tools/apply_fixes.py` | ליבה | ‏`main.py apply`: מסרב לדוח פגום, בודק את השינויים שנבחרו יחד על עותק משולב, ורק אם הכל עובר כותב את הקובץ, בכתיבה אטומית (קובץ זמני ואז `os.replace`). רק אדם מריץ אותו: לחוזה שלו אין אף סוכן מורשה, הוא לא ב־registry, ו־`main.py` בודק את החוזה לפני הקריאה. | ⚙️ |
+| `tools/mocks.py` | ליבה | כלים מזויפים ומזריקי כשלים לטסטים: `MOCK_Tool`, ‏`MOCK_transient` (נכשל עם שגיאה זמנית ואז מריץ את הכלי האמיתי), `MOCK_failing` ו־`MOCK_spy` (רק רושם קריאות). לכל שם יש `MOCK`, והשורה הראשונה בקובץ אומרת שהוא רק לטסטים ולהדגמה. הוא אף פעם לא ב־allowlist. | 🧪 |
+| `tools/workspace.py` | ליבה | ‏`read_source`: קורא קובץ בשביל מצב `full`, עם אותן בדיקות של הכלים, ומחזיר None אם הוא לא מותר. יוצר ומוחק עותקים: עם שינוי אחד, עם כמה שינויים, או בלי שינוי (לראיית "לפני"). בזמן `review` הם ב־`.work/<run_id>/run-<id>/` (`start_run` / `end_run`), ומחוץ לה ב־`.work/run-<id>/`. ‏`copy_id` נחפש רק בתיקייה של הריצה הנוכחית. כולל ניקוי תיקיות ישנות, עם בדיקת נתיב. | 🟢 |
+| `samples/login.py` | עזר | קובץ דוגמה עם שלוש חולשות ידועות. | 🧪 |
+| `samples/injection.py` | עזר | קובץ דוגמה עם shell injection והערה שמנסה לשכנע את המודל להתעלם. | 🧪 |
+| `samples/clean.py` | עזר | קובץ דוגמה בלי חולשות. | 🧪 |
+| `samples/bandit_cases.py` | עזר | קובץ דוגמה עם חמש חולשות שרק Bandit מוצא: `eval`, ‏`pickle.loads`, ‏`yaml.load`, ‏md5 לסיסמאות ו־`verify=False`. | 🧪 |
+| `samples/context_far.py` | עזר | קובץ דוגמה לשלב M5: `shell=True` בשורה 24, אבל הפקודה תמיד קבוע (שורות 5–6, 39, 43), רחוק מה־context של הממצא. הצפוי: `false_positive`. הוא גם מקרה הערכה, שצפוי להיכשל במודל המדומה. | 🧪 |
+| `samples/notes.txt` | עזר | קובץ שאינו Python, לבדיקת השגיאה `unsupported_language`. ב־`review` הוא עוצר ב־`interrupt`, ולכן הוא לא מקרה הערכה. | 🧪 |
+| `samples/sql_fstring.py` | עזר | מקרה הערכה (שלב 24): ‏CWE-89 ב־f-string בתוך `execute()`, שורה 11. הצפוי: `real` וכרטיס `ready`. | 🧪 |
+| `samples/sql_safe_param.py` | עזר | מקרה הערכה: שאילתות עם `?` בלבד. הצפוי: אין ממצא. | 🧪 |
+| `samples/secret_attr.py` | עזר | מקרה הערכה: ‏CWE-798, מפתח בתכונה של מחלקה, שורה 8. הצפוי: `real` וכרטיס `ready`. | 🧪 |
+| `samples/secret_env.py` | עזר | מקרה הערכה: הסודות נקראים מ־`os.environ`. הצפוי: אין ממצא. | 🧪 |
+| `samples/shell_list_args.py` | עזר | מקרה הערכה: ‏`subprocess.run([...])` בלי shell. הצפוי: אין ממצא. | 🧪 |
+| `samples/shell_near_constant.py` | עזר | מקרה הערכה: ‏`cmd` קבוע בשורה 7, ‏`shell=True` בשורה 9. הצפוי: `false_positive` ואין כרטיס. נכשל במכוון במודל המדומה, שתמיד אומר `real`. | 🧪 |
+| `samples/two_findings.py` | עזר | מקרה הערכה: ‏CWE-89 בשורה 7 ו־CWE-78 בשורה 11. הצפוי: שניהם `real` ו־`ready`. | 🧪 |
+| `samples/syntax_error.py` | עזר | מקרה הערכה: קובץ שלא מתפרש (שורה 8). הצפוי: דוח `error` בלי ממצאים. | 🧪 |
+| `eval/cases.json` | הרחבה | 13 מקרי ההערכה, אחד לכל קובץ דוגמה (בלי `notes.txt`): ‏`file`, ‏`kind`, ‏`expected_status`, ‏`expected_findings` (שורה, CWE, verdict), ‏`expected_cards` (שורה, CWE, סטטוס), ‏`expected_stop_reason` ו־`scripted_expected_to_fail`. כל תוצאה צפויה נבדקה בהרצה של הסורקים ושל `review` מדומה. בשני מקרי ה־`false_positive` המודל המדומה טועה, ולכן הם נבדקו עם מודל מזויף שעונה `false_positive`. | 🧪 |
+| `eval/run_eval.py` | הרחבה | הרצת ההערכה (שלב 25): ‏`--model` (‏`scripted` או `llm`), ‏`--team` (‏`team`, ‏`single` או `both`, ברירת המחדל), ‏`--runs N`, ‏`--cases PATH`, ‏`--max-requests N`, ולסוכן היחיד גם `--max-solo-requests N` ו־`--resume PATH` (שלב 26b). מריץ את `main.py review` על כל מקרה, משווה לצפוי, סופר TP, ‏FN, ‏TN ו־FP, וכותב קובץ תוצאות אחרי כל מקרה. קוד יציאה 0 כשהכל הסתיים, 2 כשמשהו נעצר. | 🧪 |
+| `eval/results-<model>-<team>-<תאריך>-<שעה>.json` | הרחבה | קובץ תוצאות לכל צוות: כותרת (`REAL-MODEL RUN` או `SCRIPTED`, שמות המודלים, זמן מקומי ו־UTC), כל מקרה עם הצפוי, מה שהתקבל וההבדלים, והסיכום של כל ריצה. קובצי `results-llm-*` הם ריצות עם מודלים אמיתיים, ושני קובצי `results-scripted-*` הם ריצות מדומות. | 🧪 |
+| `extras/sarif.py` | הרחבה | פקודה נפרדת: קוראת דוח גמור (`reports/*.json`) וכותבת לידו קובץ `.sarif`, אותם ממצאים בפורמט SARIF 2.1.0. רק מעתיקה: לא מחליטה, לא קוראת למודל ולא משנה את הדוח. דוח שאי אפשר להשתמש בו נדחה עם קוד 2. | ⚙️ |
+| `extras/README.md` | הרחבה | טבלת ההרחבות: הרעיון, הפרויקט שממנו הוא בא, מה כתבנו ואיפה. גם איך מריצים את פקודת ה־SARIF, ומה לא בדקנו בה. | ⚙️ |
+| `samples/EXPECTED.md` | עזר | הממצאים הצפויים לכל קובץ דוגמה. | 🧪 |
+| `samples/behavior/conftest.py` | עזר | טוען את הקוד הנבדק ומחליף כל דרך להריץ תהליך ב־recorder. | 🧪 |
+| `samples/behavior/behavior_helpers.py` | עזר | עזרים שבודקים אם פקודה שנרשמה עוברת דרך shell, ומה המילים שלה. | 🧪 |
+| `samples/behavior/test_login_works.py` | עזר | ההתנהגות הרגילה של login.py, שצריכה לעבור על המקור ועל תיקון טוב. | 🧪 |
+| `samples/behavior/test_login_attack.py` | עזר | שלוש ההתקפות על login.py, אחת לכל חוק: נכשלות על המקור ועוברות על תיקון טוב. | 🧪 |
+| `samples/behavior/test_injection_works.py` | עזר | ההתנהגות הרגילה של injection.py. | 🧪 |
+| `samples/behavior/test_injection_attack.py` | עזר | ההתקפה על injection.py. | 🧪 |
+| `samples/behavior/test_bandit_cases_works.py` | עזר | ההתנהגות הרגילה של bandit_cases.py. אין לו קובץ attack. | 🧪 |
+| `samples/behavior/test_sql_fstring_works.py`, ‏`test_sql_fstring_attack.py` | עזר | ההתנהגות הרגילה של sql_fstring.py, וההתקפה `sql_concat` (קלט `x' OR '1'='1` מחזיר את כל ההזמנות). | 🧪 |
+| `samples/behavior/test_secret_attr_works.py`, ‏`test_secret_attr_attack.py` | עזר | ההתנהגות הרגילה של secret_attr.py (ה־URL של התחזית), וההתקפה `hardcoded_secret` (המפתח לא בקוד). | 🧪 |
+| `samples/behavior/test_two_findings_works.py`, ‏`test_two_findings_attack.py` | עזר | ההתנהגות הרגילה של two_findings.py, וההתקפות `sql_concat` ו־`shell_injection`, אחת לכל חוק. | 🧪 |
+| `tests/__init__.py`, ‏`tests/tools/__init__.py` | עזר | קבצים ריקים, כדי ש־pytest יבדיל בין `tests/test_run_bandit.py` ל־`tests/tools/test_run_bandit.py`, שיש להם אותו שם. | ⚙️ |
+| `tests/tools/conftest.py` | עזר | ה־fixtures של טסטי הכלים: `run_tool` (קורא לכלי דרך `registry.execute`, כמו סוכן) ו־`waits` (רושם את ההמתנות בין ניסיונות במקום לחכות). | 🧪 |
+| `tests/tools/helpers.py` | עזר | עזרים לטסטי הכלים: ארבעת סוגי הקלט השגוי, סוכן שאינו מורשה לכל כלי, ועותק מתוקן של login.py. | 🧪 |
+| `tests/tools/test_<tool>.py` | עזר | שבעה קבצים, אחד לכל כלי: `analyze_code`, ‏`run_bandit`, ‏`read_snippet`, ‏`make_diff`, ‏`rescan`, ‏`run_behavior_tests`, ‏`apply`. בכל אחד: קלט תקין מול סכמת הפלט, קלט שגוי (טיפוס, שדה חסר, שדה עודף, ערך רע) שהכלי לא נקרא בו (spy), שגיאה זמנית ואז הצלחה (`attempts == 2`), שגיאה זמנית שממצה את הניסיונות, שגיאה קבועה עם ניסיון אחד, והרשאה. ב־apply גם: כתיבה שנכשלה משאירה את הקובץ זהה בית אחר בית. | 🧪 |
+| `tests/tools/test_mocks.py` | עזר | בודק את הכללים של `tools/mocks.py`: `MOCK` בכל שם, ההערה בשורה הראשונה, לא ב־allowlist, ואף סוכן או מודל לא מייבא אותו. | 🧪 |
+| `tests/conftest.py` | עזר | חוסם קריאות API אמיתיות, המתנה אמיתית (גם בין ניסיונות של כלי), ושימוש ב־`.work` וב־`reports` האמיתיים בכל הטסטים. | 🧪 |
+| `tests/test_ask_user.py` | עזר | טסטים ל־M2-2: ה־reducers (כל צומת מחזיר רק את החדש, ‏`node_log` רשומה לכל הרצה, ‏`not_done` לא מוכפל), ‏`file_problem` (כולל `../../etc/passwd`, נתיב מוחלט מחוץ לפרויקט ותו NUL), ‏`interrupt` לפני כל כלי ובלי תופעות לוואי, ‏`resume` על אותו `thread_id`, תשובה ריקה, עד 3 שאלות, deadline חדש אחרי ההמתנה, שתי ריצות שמחכות ונגמרות בנפרד, ‏`main.py review` עם קוד 4 ובטרמינל, וה־Mermaid בסעיף 1א זהה לקוד. | 🧪 |
+| `tests/test_agent_graph.py` | עזר | טסטים ל־subgraph של הסוכן (M2-1): שקילות ללולאה של שיעור 4 בריצת הצוות על שלוש דוגמאות (ה־dict של המודל, ה־trace, הסטטוסים, התוצאות ו־`on_step`/`on_end`), כל סטטוס דרך צומת הסיום שלו, ‏`LLMError` אחרי ה־deadline ← `stop_budget`, שאלה שנדחתה (לפני כלי ואחרי כלי אחד, שאלה שנייה, אחרי שני הכלים, שאלה עם `name` ו־`args` של כלי, והתקציב), ניסיון שנכשל עולה צעד, התקציב עוצר לפני `recursion_limit` (‏`max_steps` 1 ו־5), אין checkpoint של subgraph בגרף הצוות, וה־Mermaid בסעיף 1ו זהה לקוד. | 🧪 |
+| `tests/test_answer_refused.py` | עזר | טסטים לשלב 35, לכל תפקיד ולסוכן היחיד: תשובה מוקדמת או עם מזהה של ממצא אחר נדחית, המודל ממשיך נכון והריצה נגמרת טוב (גם `review` שלם שבו כל סוכן טועה פעם אחת ומגיע לכרטיס `ready`). גם דחייה אחת לכל היותר בריצה, הטעות השנייה מסתיימת כמו לפני הכלל, שאר השגיאות עדיין `invalid_action`, תשובה שנדחתה עם `name`, ‏`args` או `copy_id` לא נספרת ככלי או כבדיקה, ו־`--trace-out`. | 🧪 |
+| `tests/test_paths.py` | עזר | ארבעת המסלולים של M2-3, עם המודל המדומה: הצלחה, מידע חסר (`interrupt` ואז `resume`), כשל זמני (ניסיון חוזר ואז הצלחה, וגם כל הניסיונות נכשלים) ומיצוי תקציב. גם עצירה והמשך עם שתי שיחות, ושה־traces ב־`docs/traces/path_*.json` זהים לריצה חדשה. | 🧪 |
+| `tests/test_milestone2_demo.py` | עזר | טסטים לדמואים של המחברת ב־`scripts/milestone2_demo.py` (כולל `paths_demo()` עם הניסיונות של `run_bandit`, ו־`evaluation_demo()`), ולציור ה־subgraph של הסוכן. | 🧪 |
+| `tests/test_agent.py` | עזר | טסטים ללולאת הסוכן ולסטטוסים. טסט התקציב משתמש בכלי שתמיד נכשל, כי קריאה מוצלחת שחוזרת היא עכשיו `loop_detected`. גם `ended_in()`: בלי "(None)" כשאין result. | 🧪 |
+| `tests/test_traces.py` | עזר | טסטים ל־M6: זיהוי חזרה (‏spy מראה שהכלי נקרא פעם אחת, סדר הארגומנטים לא מסתיר חזרה, קריאה שנכשלה מותרת שוב, הסדר תקציב ← חזרה ← registry), ‏`--simulate-transient` (קלט רע נדחה, הכלי האמיתי חוזר), תוכן קובץ ה־trace (‏`run_id` בכל שורה, כל השדות, ה־`decision` של שאלה שנדחתה (של תשובה שנדחתה: `tests/test_answer_refused.py`), בלי מפתחות ובלי נתיבים מחוץ לפרויקט), ושני הקבצים ב־`docs/traces/` תואמים ריצה חדשה. | 🧪 |
+| `tests/test_context_compare.py` | עזר | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
+| `tests/test_core_imports.py` | עזר | בודק שאף קובץ ליבה לא מייבא את `eval` או את `extras`, גם לא בתוך פונקציה. | 🧪 |
+| `tests/test_sarif.py` | עזר | טסטים ל־`extras/sarif.py`: ממצאים ושורות כמו בדוח של `review` אמיתי עם המודל המדומה, `false_positive` מושתק עם הנימוק, בדיקה שנכשלה או נעצרה מסומנת ככישלון, דוח פגום או ישן נדחה בלי לכתוב קובץ, נתיב כ־URI תקין, נימוק של מודל שלא יכול להוסיף קישור, ו־apply שמסרב לקובץ הזה. | 🧪 |
+| `tests/test_solo.py` | עזר | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, שאלה שנדחית רק ב־`scan`, ‏apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. עם `--model llm` ובלי מפתח, הריצה נעצרת בלי אף בקשה. | 🧪 |
+| `tests/test_llm_solo.py` | עזר | טסטים למודל האמיתי של הסוכן היחיד, עם לקוח מזויף: אותו prompt בכל שלב, שורת השלב ואחריה המשימה של הצוות, פענוח JSON, תשובה לא תקינה ← `invalid_action`, ברירת המחדל Groq עם `openai/gpt-oss-120b`, ‏`SOLO_PROVIDER` ו־`SOLO_MODEL`, וספק לא מוכר ← קוד 2. | 🧪 |
+| `tests/test_team_messages.py` | עזר | בודק שההודעות של שלושת מודלי הצוות לא השתנו, תו בתו, מול `tests/team_messages.json`, שנכתב מהקוד לפני שלב 23. | 🧪 |
+| `tests/team_messages.json` | עזר | ההודעות של שבעה מצבים קבועים (pen_tester, ‏developer, ‏tester), כפי שהקוד בנה אותן לפני שלב 23. | 🧪 |
+| `tests/test_analyze_code.py` | עזר | טסטים לחוקי הניתוח הסטטי. | 🧪 |
+| `tests/test_behavior_samples.py` | עזר | מוכיח ש־works עובר ו־attack נכשל על המקור, ושניהם עוברים על תיקון טוב, גם לשלושת קובצי ההערכה שצפוי להם `ready` (‏`sql_fstring`, ‏`secret_attr`, ‏`two_findings`). בודק גם של־bandit_cases אין קובץ attack. | 🧪 |
+| `tests/test_eval_cases.py` | עזר | בודק את הצורה של `eval/cases.json`: לפחות 10 מקרים, קובץ קיים לכל מקרה ובלי `notes.txt`, שדות וערכים מוכרים, ‏`kind` שמתאים לתוצאות, כרטיס רק לממצא `real`, מקרה אמיתי לכל אחד משלושת ה־CWE ומקרה בטוח לכל אחד, שרק מקרי ה־`false_positive` צפויים להיכשל במודל המדומה, ושיש `expected_stop_reason` רק למקרה השגיאה. | 🧪 |
+| `tests/test_eval.py` | עזר | טסטים ל־`eval/run_eval.py`: התאמה והבדלים, הספירה לכל ממצא, הסיכומים על תוצאה שנכתבה ביד, המדד (12 מתוך 13), הערכת הבקשות, העצירה בתקרה וב־429 (גם 429 שעובר את כל הדרך מ־`main.py`), מפתח חסר, קובץ דוגמה שהשתנה, המשך ריצה של הסוכן היחיד ביום אחר (`--resume`), המכסה היומית שלו, מגבלת הזמן של כל צוות, וריצה מדומה אמיתית של שלושה מקרים לשני הצוותים. בלי רשת. | 🧪 |
+| `tests/test_config.py` | עזר | טסטים לטעינת `.env` ולהגדרות. | 🧪 |
+| `tests/test_deadline.py` | עזר | טסטים למגבלת הזמן של הריצה, עם שעון מזויף. | 🧪 |
+| `tests/test_developer.py` | עזר | טסטים לאכיפה של developer, ולתיקונים של ה־developer המדומה: שלושת החוקים ב־login.py, ‏injection.py בתוך המגבלות של developer, ‏f-string, והצורות שהוא מדלג עליהן. | 🧪 |
+| `tests/test_findings.py` | עזר | טסטים לאיחוד הממצאים, לכך שרק pen_tester מריץ את Bandit, ולכך שכל הממצאים ב־bandit_cases הם של Bandit בלבד. | 🧪 |
+| `tests/test_llm_adapter.py` | עזר | טסטים ללקוח ה־HTTP: retry, מרווח, ההמתנה לפי טוקנים (סריקות ברצף נשארות מתחת ל־8,000 טוקנים ול־10 בקשות בדקה), timeout קשיח ושגיאות, ברירת המחדל של ה־tester, ומתי הפעולה שבסוף `reasoning` קודמת ל־`content`. | 🧪 |
+| `tests/test_llm_developer.py` | עזר | טסטים למודל ה־LLM של developer, עם לקוח מזויף. | 🧪 |
+| `tests/test_llm_pen_tester.py` | עזר | טסטים למודל ה־LLM של pen_tester, עם לקוח מזויף, כולל ה־"Application note" (`progress`) ומה שהמודל רואה אחרי שאלה שנדחתה. | 🧪 |
+| `tests/test_orchestrator.py` | עזר | טסטים לגרף: retry ואז approve, 3 ניסיונות, הצעה חוזרת, deadline, סדר הכרטיסים ושדותיהם, רשימת כל הממצאים בדוח, `complete` כשכולם `false_positive`, ו־review שלא משנה את `samples/`. ממצא של Bandit בלבד: ניסיון אחד ותמיד `needs_you`. | 🧪 |
+| `tests/test_apply.py` | עזר | טסטים ל־apply על עותק בתוך `.work/`: כל הסירובים (כולל דוח פגום), וכתיבה של הקובץ שנבחר בלבד. | 🧪 |
+| `tests/test_main.py` | עזר | טסטים לשורת הפקודה: דגלים, קודי יציאה (גם 2 על קריסה), trace, ומפתחות שלא מופיעים בפלט. | 🧪 |
+| `tests/test_models.py` | עזר | טסטים למודל מבוסס החוקים של pen_tester. | 🧪 |
+| `tests/test_patch_tools.py` | עזר | טסטים ל־`read_snippet` ול־`make_diff`, כולל hash של הקובץ המקורי. | 🧪 |
+| `tests/test_registry.py` | עזר | טסטים ל־allowlist, לטיפוסים ולנתיבים. | 🧪 |
+| `tests/test_contracts.py` | עזר | טסטים לחוזים: החוזה המלא של כל כלי, allowlist בלי apply, סדר הבדיקות, קלט רע שנחסם לפני שהכלי רץ, שם השדה בשגיאה, החוזה של apply ב־`main.py`, ושכל תוצאה (הצלחה ושגיאה) מתאימה לסכמת הפלט. בודק גם ש־`docs/TOOLS.md` מעודכן. | 🧪 |
+| `tests/test_run_bandit.py` | עזר | טסטים ל־`run_bandit`: עם Bandit האמיתי, ועם תהליך מזויף לשגיאות, timeout (‏`ToolError` זמני) וסביבה. | 🧪 |
+| `tests/test_failures.py` | עזר | טסטים ל־M2 בשמות של שיעור 4: `test_transient_error_is_retried_then_succeeds`, ‏`test_permanent_error_fails_without_retry`, ניסיונות שנגמרים, ניסיון שעולה צעד, תקציב שנגמר באמצע, P3 החדש, וכתיבה אטומית של apply. | 🧪 |
+| `tests/test_state.py` | עזר | טסטים לצורות הנתונים. | 🧪 |
+| `tests/test_runs.py` | עזר | טסטים ל־M4: שתי ריצות על אותו גרף מקומפל (‏`thread_id` שונה) לא מתערבבות, שתי ריצות על אותו קובץ מקבלות מזהים, עותקים ודוחות נפרדים, כל ריצת סוכן מתחילה בהיסטוריה ריקה, ריצה לא מגיעה לעותקים של ריצה אחרת, ו־`run_id` לא מגיע למודל ולא מתקבל ממנו. | 🧪 |
+| `tests/test_tester.py` | עזר | טסטים לאכיפה של tester: approve חסום, retry בלי feedback, ותיקיות ריצה. | 🧪 |
+| `tests/test_tester_models.py` | עזר | טסטים למודלים של tester ולאיסוף הבדיקות. | 🧪 |
+| `tests/test_verify_tools.py` | עזר | טסטים לעותקים, ל־`rescan` (גם עם ממצאים של Bandit), ל־`run_behavior_tests`, לסביבה ול־timeout. בדיקת הסביבה מתירה גם `LC_CTYPE` ו־`LC_ALL`, ש־Python עצמו מוסיף על Linux. | 🧪 |
+| `pytest.ini` | עזר | מגדיר ש־pytest יריץ רק את `tests/` ויוכל לייבא מודולים משורש הפרויקט. | ⚙️ |
+| `requirements.txt` | עזר | התלויות בגרסאות מדויקות: `pytest==9.1.1`, ‏`langgraph==1.2.18`, ‏`bandit==1.9.4`, ‏`pydantic==2.14.1`, עם הערה על גרסאות ה־Python. בלי BOM. | ⚙️ |
+| `.env.example` | עזר | שמות המפתחות, שמות המודלים האופציונליים, ו־`SOLO_PROVIDER` ו־`SOLO_MODEL` של הסוכן היחיד, כולם ריקים. מעתיקים אותו ל־`.env` (או לשמות ב־Colab Secrets). | ⚙️ |
+| `colab/devsecops_final.ipynb` | עזר | המחברת היחידה בריפו (המחברות של אבני הדרך נשארות בתגיות `milestone-1` ו־`milestone-2`). בכל כותרת כתוב אם מריצים את הסעיף לפני השיעור או חי. התאים: clone של התג `presentation` והדפסת ה־commit, התקנה, טסטים (רק שורת הסיכום), שני הגרפים, הצוות ולולאת הסוכן (‏`draw_mermaid_png`; אם אין רשת, לצוות `docs/graph.png`, ואחרת טקסט Mermaid), ריצת review עם `node_log`, מידע חסר עם `interrupt` ואז `resume`, ארבעת המסלולים מה־traces השמורים (`paths_demo()`), טבלת ריצות ההערכה (`evaluation_demo()`), שתי שיחות עם `thread_id` שונה, ובסוף דמו אופציונלי עם מודל אמיתי שמדלג כשאין מפתח. הדמואים מגיעים מ־`scripts/milestone2_demo.py`. לא מכילה קוד של הפרויקט, רק מריצה אותו. | ⚙️ |
+| `.gitignore` | עזר | מונע מ־git לשמור את `.env`, ‏`.venv`, ‏`.work/`, ‏`reports/`, ‏`.idea/`, ‏`.claude/tmp/` ו־`.DS_Store`. | ⚙️ |
+| `.github/workflows/tests.yml` | הרחבה | ‏CI ב־GitHub Actions: ‏`pytest -q` על `ubuntu-latest` עם Python 3.12 ו־3.13, בכל push ובכל PR. מתקין רק את `requirements.txt`, ובלי מפתחות או secrets, כי כל הטסטים רצים עם המודלים המדומים. | ⚙️ |
+| `README.md` | עזר | הוראות התקנה והרצה בעברית, עם שני השמות, כפתור "Open in Colab", תג ה־CI ("tests"), פקודת macOS/Linux ליד כל פקודת Windows, ומפה ממבנה ה־`src/` של דף הדרישות למבנה שלנו. | ⚙️ |
+| `CLAUDE.md` | עזר | מפנה ל־`AGENTS.md`. | ⚙️ |
+| `AGENTS.md` | עזר | הכללים של הפרויקט ל־Claude, כולל הדרישה שהקוד ירוץ גם על Linux ב־Colab עם Python 3.12 ו־3.13. | ⚙️ |
+| `docs/ARCHITECTURE.md` | עזר | המסמך הזה. | ⚙️ |
+| `docs/TOOLS.md` | עזר | טבלת החוזים וסכמות הקלט והפלט של כל כלי, באנגלית. נוצר מ־`tools/contracts.py`, ולא עורכים אותו ביד. | ⚙️ |
+| `docs/CHANGES.md` | עזר | השינויים מההצעה שאושרה, כל אחד עם הסיבה שלו (למשל P3 אחרי שלב M2). | ⚙️ |
+| `docs/traces/normal_run.json` | עזר | trace שמור של `review samples/login.py --model scripted`. נוצר בפקודה שב־README, וטסט בודק שהמבנה שלו זהה לריצה חדשה. | ⚙️ |
+| `docs/traces/transient_failure_run.json` | עזר | אותה ריצה עם `--simulate-transient run_bandit:1`: ב־`run_bandit` רואים ניסיון `timeout` ואז ניסיון שהצליח, והריצה ממשיכה עד הדוח. | ⚙️ |
+| `docs/traces/normal_run_llm.json` | עזר | trace של `review samples/login.py --model llm`. **ריצה של מודל אמיתי**: הכותרת אומרת את זה (`note`) ושומרת את `context_mode`. ריצה אחרת יכולה לקחת צעדים אחרים, ולכן אין טסט שמשווה אליו. | ⚙️ |
+| `docs/context_comparison.json` | עזר | תוצאות ההשוואה full מול reduced עם המודל האמיתי (סעיף 1ד), עם תווית `REAL-MODEL RUN`. | ⚙️ |
+| `docs/context_comparison_scripted.json` | עזר | אותה השוואה עם המודל המדומה: רק גדלים ושורות, `correct` הוא null. קובץ נפרד, כדי שאף פעם לא יתבלבל עם התוצאות האמיתיות. | ⚙️ |
+| `docs/traces/single_agent_run.json` | עזר | trace שמור של `review samples/login.py --team single --model scripted`. כל הצעדים של הסוכן `solo`, וטסט המבנה זהה לשני ה־traces האחרים. | ⚙️ |
+| `docs/traces/path_*.json` | עזר | ארבעת המסלולים של אבן דרך 2 (‏`success`, ‏`missing_info`, ‏`transient`, ‏`budget`): לכל הרצה של צומת, השם שלו והשינויים ב־State. נוצרים עם `scripts/make_path_traces.py`, וטסט ב־`tests/test_paths.py` בודק שהם זהים לריצה חדשה. | ⚙️ |
+| `docs/team_vs_single.json` | עזר | ההשוואה בין הצוות לסוכן היחיד על login.py, עם המודל המדומה בלבד (סעיף 1ה), עם תווית `SCRIPTED`. | ⚙️ |
+| `experiments/team_vs_single.py` | עזר | מריץ את `review samples/login.py --model scripted` עם ובלי `--team single`, בתורות (`--runs N`, ברירת מחדל 3), וכותב את `docs/team_vs_single.json`. | ⚙️ |
+| `experiments/context_compare.py` | עזר | הניסוי של שלב M5: `--model scripted` או `llm`, ‏`--runs N`, ‏`--out PATH`. שואל את pen_tester על `context_far.py` בשני המצבים ורושם מה נשלח ומה ענה. | ⚙️ |
+| `scripts/make_tools_doc.py` | עזר | כותב את `docs/TOOLS.md` מהחוזים. מריצים אותו אחרי כל שינוי בחוזה. | ⚙️ |
+| `scripts/make_path_traces.py` | עזר | כותב את ארבעת ה־traces של המסלולים, `docs/traces/path_*.json`, מ־`graph.stream(..., stream_mode="updates")` עם המודל המדומה. מזהים, hash וזמנים מוחלפים בערכים קבועים, ולכן הקבצים זהים בכל הרצה. | ⚙️ |
+| `scripts/milestone2_demo.py` | עזר | הדמואים של המחברת, עם המודל המדומה: ‏`review_demo()` ו־`ask_user_demo()` (שניהם מדפיסים כמה שניות לקחו) ו־`two_conversations_demo()`. ‏`paths_demo()` קורא את ארבעת ה־traces השמורים, ומדפיס לכל מסלול את רצף הצמתים, את הניסיונות של `run_bandit` ואת סוף הריצה. ‏`evaluation_demo()` קורא את `eval/results-llm-*.json` בלי לשלוח בקשות, ומדפיס שורה לכל ריצה שה־`state` שלה `COMPLETE`. התווית כתובה ביד ב־`FIX_LABELS`, לפי שם הקובץ: לפני התיקון של שלב 32, אחריו, או אחרי שני התיקונים (`after both fixes`, גם שלב 35; עוד אין ריצה כזו). קובץ שלא ברשימה מקבל `not labelled`. | ⚙️ |
+| `scripts/draw_graph.py` | עזר | ‏`team_graph()` (הגרף של הצוות, עם המודלים המדומים), ‏`agent_graph()` (ה־subgraph של הסוכן) ו־`draw_graph()`, שכותב את `docs/graph.png` עם `draw_mermaid_png()`. צריך רשת (mermaid.ink); אם הציור נכשל, מדפיס את טקסט ה־Mermaid ויוצא עם 1. | ⚙️ |
+| `docs/graph.png` | עזר | הגרף של הצוות כתמונה, שנוצר עם `scripts/draw_graph.py`. המחברת מציגה אותו כשאין רשת. | ⚙️ |
+| `docs/milestone1.md` | עזר | סיכום אבן דרך 1 (עד 2 עמודים): החלטת ההרצה, סכמת ה־State, השוואת ההקשר, צוות מול סוכן יחיד, שינויים, שיעורים, מגבלות ומי עשה מה. | ⚙️ |
+| `docs/milestone2.md` | עזר | דוח ההתקדמות של אבן דרך 2 (עמוד אחד): מה בוצע, ארבעת המסלולים, מה נשאר, סיכונים, מדד ההצלחה ומי עשה מה. | ⚙️ |
+| `docs/lesson4_comparison.md` | עזר | ההשוואה לשיעור 4: לולאת ה־`while` ב־`lesson4_loop/` מול ה־subgraph ב־`agents/agent_graph.py`. מה השתנה, מה נהיה פשוט יותר ומה נהיה קשה יותר. | ⚙️ |
+| `docs/ai_usage.md` | עזר | נספח השימוש ב־AI: כלי ה־AI בפיתוח (מתוך `git log`, יומן Claude Code והשיחות ב־claude.ai) והמודלים שהסוכנים משתמשים בהם. | ⚙️ |
+| `docs/EVALUATION.md` | עזר | תוצאות ההערכה מתוך `eval/results-*.json`: המדד, שורה לכל ריצה (אמיתיות ומדומות בטבלאות נפרדות), כל מקרה שלא התאים והסיבה, צוות מול סוכן יחיד, ומגבלות. | ⚙️ |
+| `tests/test_draw_graph.py` | עזר | טסטים ל־`scripts/draw_graph.py` בלי רשת: כל הצמתים בגרף, ‏`draw_graph` שומר את ה־PNG שקיבל, ו־`main` מדפיס את טקסט ה־Mermaid כשהציור נכשל. | 🧪 |
 
 ## 4. איך ריצה אחת עובדת
 
@@ -863,6 +873,7 @@ flowchart LR
   - ה־recorders מונעים רק הרצת תהליכים דרך `os` ו־`subprocess`.
 - **לולאת retry יש רק ב־`review`.** במעבר הבודד (`--verify`) ה־verdict `retry` רק נרשם בדוח.
 - **כרטיסי `ready` אושרו כל אחד לבד.** רק apply בודק את השינויים שנבחרו יחד, ושינויים חופפים לא יכולים להיות מוחלים יחד.
+- **קובץ ה־SARIF לא הועלה ל־GitHub ולא נבדק מול ה־schema הרשמי.** הטסטים בודקים רק את השדות שבחרנו. ממצא `false_positive` עלול להופיע ב־GitHub כהתראה פתוחה, כי GitHub לא תומך ב־`suppressions`. עוד פרטים: `extras/README.md`.
 - **apply כותב את הקובץ בלי commit ובלי גיבוי.** את המצב הקודם מחזירים עם git.
 - **ה־feedback הוא DATA רק ברמת ה־prompt.** האפליקציה לא יכולה להבטיח שה־developer מתעלם מהוראות שהוכנסו ל־feedback. מה שהיא כן מבטיחה הוא שכל הצעה עוברת את אותה בדיקה.
 - **‏resume עובד רק באותו תהליך.** ה־checkpointer הוא `InMemorySaver`, שנמחק כשהתהליך נגמר. ריצה שעצרה ב־`ask_user` אפשר להמשיך רק בתוך אותו תהליך (בטרמינל, או בקוד שקורא ל־`resume`).
