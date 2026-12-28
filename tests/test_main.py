@@ -313,7 +313,7 @@ def test_llm_verify_uses_three_providers_and_never_prints_keys(capsys, monkeypat
 
 def test_llm_verify_approve_without_checks_is_blocked_and_exits_with_2(capsys, monkeypatch, work_dir):
     set_fake_keys(monkeypatch)
-    use_transport(monkeypatch, route_by_provider(tool_then_final("real"), llm_fix_replies(), [fake_tester_final("approve")]))
+    use_transport(monkeypatch, route_by_provider(tool_then_final("real"), llm_fix_replies(), [fake_tester_final("approve")] * 2))
 
     code = main(["samples/injection.py", "--verify", "--model", "llm"])
     [verification] = json.loads(capsys.readouterr().out)["verification_report"]["verifications"]

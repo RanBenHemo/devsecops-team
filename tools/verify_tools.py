@@ -131,6 +131,8 @@ def collect_checks(actions, observations, copy_id):
     checks = {"closed": None, "new_findings": None, "works": "not_run", "attack": "not_run", "errors": []}
     for action, observation in zip(actions, observations):
         args = action.get("args")
+        if action.get("kind") != "tool":
+            continue  # a refused question or answer is no check, even if it carries a tool's name and args
         if not isinstance(args, dict) or args.get("copy_id") != copy_id:
             continue  # a check on another copy says nothing about this proposal
         if not observation.get("ok"):

@@ -10,7 +10,6 @@ drop, add or invent findings, and the cwe and evidence always come from the tool
 """
 import config
 from pathlib import Path
-from agents.agent_graph import REFUSED_CODE
 from agents.base_agent import BaseAgent
 from state import Finding, FindingsReport
 from tools.findings import merge_findings, rule_names
@@ -65,15 +64,20 @@ class PenTester(BaseAgent):
             return f"final drops findings: {missing}"
         return None
 
+    def check_answer(self, action, state):
+        """Refuse a final before both tools ran on the file."""
+        file_path, missing = state.get("file_path"), self._missing_tools(state)
+        if not file_path or not missing:
+            return None
+        return (f"This answer was not accepted. {' and '.join(missing)} did not run on {file_path} yet. "
+                f"Call {missing[0]} on {file_path} now, and answer final only after both tools ran.")
+
     def check_clarify(self, action, state):
-        """Refuse, once per run, a question asked while a required tool has not run on the file:
-        the application can run the tool, so the human is not needed. With no file, or after
-        both tools ran, the question goes to the human."""
-        file_path = state.get("file_path")
-        results = self._tool_results(state)
-        missing = [name for name in REQUIRED_TOOLS if name not in results]
-        refused_before = any(o.get("error") == REFUSED_CODE for o in state.get("observations", []))
-        if not file_path or not missing or refused_before:
+        """Refuse a question asked while a required tool has not run on the file: the application
+        can run the tool, so the human is not needed. With no file, or after both tools ran, the
+        question goes to the human."""
+        file_path, missing = state.get("file_path"), self._missing_tools(state)
+        if not file_path or not missing:
             return None
         return (f"This question was not sent to the human. {' and '.join(missing)} did not run on "
                 f"{file_path} yet, and only the application can run a tool. Call {missing[0]} on {file_path} now.")
@@ -108,9 +112,13 @@ class PenTester(BaseAgent):
     def finish_with_error(self, error, state):
         return FindingsReport(state["file_path"], "input_error", [], error).to_dict()
 
+    def _missing_tools(self, state):
+        results = self._tool_results(state)
+        return [name for name in REQUIRED_TOOLS if name not in results]
+
     def _tool_results(self, state):
         """The latest result of each tool, counting only tool calls on the file under review.
-        A refused question is in actions too, and may carry a tool's name and args: it is no call."""
+        A refused question or answer is in actions too, and may carry a tool's name and args: it is no call."""
         results = {}
         target = self._resolve(state.get("file_path"))
         for action, observation in zip(state.get("actions", []), state.get("observations", [])):

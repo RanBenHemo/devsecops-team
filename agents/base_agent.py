@@ -90,6 +90,11 @@ class BaseAgent:
         Subclasses override this."""
         return None
 
+    def check_answer(self, action, state):
+        """Return a message for the model if its final came too early or is about something else, else
+        None. The application refuses once per run; after that, check_final decides. Subclasses override this."""
+        return None
+
     def check_clarify(self, action, state):
         """Return a message for the model if the application refuses its question, else None (the
         question goes to the human). Subclasses override this."""

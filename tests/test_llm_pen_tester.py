@@ -140,7 +140,7 @@ def test_bad_final_after_both_tools_is_invalid(bad_final):
 
 
 def test_final_before_analyzing_is_invalid():
-    run = review(FakeClient(final([])))
+    run = review(FakeClient(final([]), final([])))
 
     assert run["status"] == "invalid_action"
 
@@ -206,7 +206,7 @@ def test_no_json_at_all_is_invalid_action():
     ("analyze_code", "../outside.py", "path_outside_project"),
 ])
 def test_tool_request_is_still_checked_by_the_registry(name, path, error):
-    run = review(FakeClient(tool_call(path, name), final([])))
+    run = review(FakeClient(tool_call(path, name), final([]), final([])))
 
     assert run["trace"][0]["observation"] == failure(error, 0)
     # Neither call was a tool run on the file under review, so the final is rejected.
@@ -214,14 +214,14 @@ def test_tool_request_is_still_checked_by_the_registry(name, path, error):
 
 
 def test_final_after_only_analyze_code_is_invalid():
-    run = review(FakeClient(tool_call(), final(LOGIN_VERDICTS)))
+    run = review(FakeClient(tool_call(), final(LOGIN_VERDICTS), final(LOGIN_VERDICTS)))
 
     assert run["status"] == "invalid_action"
     assert run["result"] == "final before running both tools on the file (missing: run_bandit)"
 
 
 def test_bandit_on_another_file_does_not_count():
-    run = review(FakeClient(tool_call(), tool_call("samples/clean.py", "run_bandit"), final(LOGIN_VERDICTS)))
+    run = review(FakeClient(tool_call(), tool_call("samples/clean.py", "run_bandit"), final(LOGIN_VERDICTS), final(LOGIN_VERDICTS)))
 
     assert run["status"] == "invalid_action"
     assert "missing: run_bandit" in run["result"]

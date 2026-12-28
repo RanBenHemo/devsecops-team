@@ -13,6 +13,9 @@ from tools.verify_tools import collect_checks, failed_checks
 from tools.workspace import create_copy, remove_copy
 
 
+REQUIRED_CHECKS = ("rescan", "run_behavior_tests")
+
+
 class Tester(BaseAgent):
     __test__ = False  # the name starts with "Test", so tell pytest this is not a test class
 
@@ -71,6 +74,19 @@ class Tester(BaseAgent):
         if run["status"] == "final" and "error" in run["result"]:
             return {"status": "final", "error": run["result"]["error"], "run": run_info}
         return {"status": run["status"], "verification": _verification(finding_id, run, copy_id), "run": run_info}
+
+    def check_answer(self, action, state):
+        """Refuse any verdict before both checks ran on this copy."""
+        verification, copy_id = action.get("verification"), state.get("copy_id")
+        if not isinstance(verification, dict) or verification.get("verdict") not in VERDICTS:
+            return None
+        ran = {a.get("name") for a in state["actions"]
+               if a.get("kind") == "tool" and isinstance(a.get("args"), dict) and a["args"].get("copy_id") == copy_id}
+        missing = [name for name in REQUIRED_CHECKS if name not in ran]
+        if not missing:
+            return None
+        return (f"This answer was not accepted. {' and '.join(missing)} did not run on copy_id {copy_id} yet. "
+                f"Call {missing[0]} with copy_id {copy_id} now, and give a verdict only after both checks ran.")
 
     def check_final(self, action, state):
         verification = action.get("verification")

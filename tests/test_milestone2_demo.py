@@ -102,6 +102,20 @@ def test_evaluation_demo_has_one_row_per_finished_run(tmp_path, capsys):
     assert out.splitlines()[-1] == milestone2_demo.EVALUATION_NOTE
 
 
+def test_evaluation_demo_shows_the_label_of_a_run_after_both_fixes(tmp_path, monkeypatch, capsys):
+    before, both = "results-llm-team-20261225-232921.json", "results-llm-team-20270101-000000.json"
+    save_run(tmp_path, before, 13)
+    save_run(tmp_path, both, 12)
+    monkeypatch.setitem(milestone2_demo.FIX_LABELS, both, milestone2_demo.AFTER_BOTH)
+
+    rows = milestone2_demo.evaluation_demo(tmp_path)
+    header, first, second = capsys.readouterr().out.splitlines()[1:4]
+
+    assert [row["fix"] for row in rows] == ["before the fix", "after both fixes"]
+    # The longest label still fits its column: the numbers stay under their titles.
+    assert first.index("13/13") == second.index("12/13") == header.index("cases")
+
+
 def test_evaluation_demo_skips_an_unfinished_run(tmp_path, capsys):
     save_run(tmp_path, "results-llm-single-20270102-000000.json", 6, state="INCOMPLETE")
 

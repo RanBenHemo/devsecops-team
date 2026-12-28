@@ -36,9 +36,10 @@ ANSWER = "samples/login.py"
 PATHS = ("success", "missing_info", "transient", "budget")  # the files docs/traces/path_<name>.json
 
 # "The fix" is the rule of step 32: a question for a missing tool result is refused once.
+# The second fix is the rule of step 35: an early or mislabelled answer is refused once too.
 # The label is written by hand: run 4 was made after the fix was committed, but on older code.
-BEFORE, AFTER = "before the fix", "after the fix"
-FIX_LABELS = {
+BEFORE, AFTER, AFTER_BOTH = "before the fix", "after the fix", "after both fixes"
+FIX_LABELS = {  # AFTER_BOTH: for the runs made after step 35, none yet
     "results-llm-team-20261222-172553.json": BEFORE,
     "results-llm-team-20261224-212209.json": BEFORE,
     "results-llm-team-20261225-001814.json": BEFORE,
@@ -48,7 +49,7 @@ FIX_LABELS = {
     "results-llm-single-20261227-135118.json": AFTER,
 }
 EVALUATION_NOTE = ("The target is 12 of 13 in every real run. Team runs 4 (before the fix) and 5 (after it) both "
-                   "reached 13 of 13, so the results do not show that the new rule caused the improvement.")
+                   "reached 13 of 13, so the results do not show that the step 32 rule caused the improvement.")
 
 
 def scripted_team():
@@ -187,11 +188,11 @@ def evaluation_demo(folder=ROOT / "eval"):
                              "commit": ", ".join(commits) or "-", "totals": run["totals"]})
 
     print("Real-model runs, from the saved files (no request is sent now)")
-    print(f"{'run':9} {'started':17} {'fix':15} {'cases':>6} {'target':8} {'TP':>3} {'FN':>3} {'TN':>3} {'FP':>3} "
+    print(f"{'run':9} {'started':17} {'fix':16} {'cases':>6} {'target':8} {'TP':>3} {'FN':>3} {'TN':>3} {'FP':>3} "
           f"{'requests':>9} {'seconds':>8}  commit")
     for row in rows:
         t = row["totals"]
-        print(f"{row['run']:9} {row['started']:17} {row['fix']:15} {t['cases_matched']:>3}/{t['cases_total']} "
+        print(f"{row['run']:9} {row['started']:17} {row['fix']:16} {t['cases_matched']:>3}/{t['cases_total']} "
               f"{'met' if t['target_met'] else 'NOT met':8} {t['TP']:>3} {t['FN']:>3} {t['TN']:>3} {t['FP']:>3} "
               f"{sum(t['requests'].values()):>9} {t['seconds']:>8.0f}  {row['commit']}")
     for name in unfinished:

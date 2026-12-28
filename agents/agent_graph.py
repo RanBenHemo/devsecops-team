@@ -6,7 +6,7 @@ lesson4_loop/base_agent_loop.py) converted to a graph, as lesson 5 does:
   decide  -> the budget and deadline checks, then the model chooses one action
   execute -> the repeat check, then the registry runs the tool, with its retries
   decide -> execute -> decide ...   the model-tools loop, until an end node
-  decide -> decide   a question the application did not pass on: the model decides again
+  decide -> decide   a question or an answer the application refused, once per run: the model decides again
 
 Every run ends in one end node, and each end node gives one status:
   finish       final             (also when the model or a tool failed: the agent's error result)
@@ -37,7 +37,7 @@ DEADLINE_RESULT = "run deadline passed"
 TOOL_CALL = "tool call"
 FINAL = "final, or the model failed"
 CLARIFY = "clarify"
-QUESTION_REFUSED = "question refused"
+REFUSED = "question or answer refused"
 NOT_VALID = "not a valid action"
 NO_STEPS = "no steps left, or deadline"
 NEXT_STEP = "next step"
@@ -45,14 +45,14 @@ SAME_CALL = "the same call again"
 TOOL_FAILED = "the tool failed every attempt"
 NO_STEPS_IN_RETRIES = "no steps left in the retries"
 
-# The error code of the observation the model gets when its question was refused.
-REFUSED_CODE = "question_refused"
+# The error codes of the observation the model gets when its question or its answer was refused.
+REFUSED_CODES = {"clarify": "question_refused", "final": "answer_refused"}
 
 AFTER_DECIDE = {
     TOOL_CALL: "execute",
     FINAL: "finish",
     CLARIFY: "ask_human",
-    QUESTION_REFUSED: "decide",
+    REFUSED: "decide",
     NOT_VALID: "invalid",
     NO_STEPS: "stop_budget",
 }
@@ -69,7 +69,7 @@ class AgentState(TypedDict):
     # The lists that grow: a node returns only its new items, and the reducer
     # (operator.add) adds them to the end of the list.
     trace: Annotated[list, operator.add]          # one entry per step
-    actions: Annotated[list, operator.add]        # the tool actions that ran, and a refused question
+    actions: Annotated[list, operator.add]        # the tool actions that ran, and a refused question or answer
     observations: Annotated[list, operator.add]   # their results, in the same order
     done_calls: Annotated[list, operator.add]     # signatures of the calls that succeeded
     # Plain fields: a new value replaces the old one.
@@ -177,6 +177,16 @@ class AgentGraph:
         update = {"steps_used": step, "action": action, "entry": entry}
 
         kind = action.get("kind") if isinstance(action, dict) else None
+        if kind in ("final", "clarify") and not refused_before(view):  # at most one refusal per run
+            check = agent.check_answer if kind == "final" else agent.check_clarify
+            refusal = check(action, view)
+            if refusal:
+                # Like a rejected tool call: the model gets an error as an observation, and the step is used.
+                observation = {"ok": False, "error": REFUSED_CODES[kind], "message": refusal}
+                entry.update(decision=f"rejected: {REFUSED_CODES[kind]}", observation=observation)
+                agent.emit(entry, view)
+                return {**update, "entry": None, "trace": [entry], "actions": [action],
+                        "observations": [observation], "outcome": REFUSED}
         if kind == "final":
             problem = agent.check_final(action, view)  # the application checks the model's final
             if problem:
@@ -185,15 +195,7 @@ class AgentGraph:
             # checked_diff), and finish reads it, as in the old loop: keep that dict for finish.
             return {**update, "task": view, "outcome": FINAL}
         if kind == "clarify":
-            refusal = agent.check_clarify(action, view)  # the application may answer instead of the human
-            if refusal is None:
-                return {**update, "outcome": CLARIFY}
-            # Like a rejected tool call: the model gets an error as an observation, and the step is used.
-            observation = {"ok": False, "error": REFUSED_CODE, "message": refusal}
-            entry.update(decision=f"rejected: {REFUSED_CODE}", observation=observation)
-            agent.emit(entry, view)
-            return {**update, "entry": None, "trace": [entry], "actions": [action],
-                    "observations": [observation], "outcome": QUESTION_REFUSED}
+            return {**update, "outcome": CLARIFY}
         if kind != "tool":
             return {**update, "outcome": NOT_VALID, "reason": f"unknown action kind: {kind!r}"}
         return {**update, "outcome": TOOL_CALL}
@@ -266,6 +268,11 @@ class AgentGraph:
             self.agent.emit(s["entry"], model_view(s))
             update.update({"trace": [s["entry"]], "entry": None})
         return update
+
+
+def refused_before(view):
+    """True if the application already refused a question or an answer in this run."""
+    return any(o.get("error") in REFUSED_CODES.values() for o in view["observations"])
 
 
 def route(s):
