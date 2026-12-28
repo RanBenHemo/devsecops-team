@@ -1,0 +1,772 @@
+{
+  "note": "REAL-MODEL RUN: real providers answered, so another run can give other results.",
+  "state": "COMPLETE",
+  "stopped_because": null,
+  "started": "2026-12-27T13:51:18+02:00",
+  "started_utc": "2026-12-27T11:51:18+00:00",
+  "model": "llm",
+  "team": "single",
+  "model_names": {
+    "solo": "groq: openai/gpt-oss-120b"
+  },
+  "cases_file": "cases.json",
+  "cases_sha256": "34419b100b7ce3dbf5f0292c4da593f9548fac3654fa9a34a7aefe2daefa0764",
+  "samples_sha256": {
+    "samples/login.py": "cf14c08d8b09c47d71ca786197c859a6fa8c97b7f95ce5a1c9066112031a5348",
+    "samples/injection.py": "00a69067abf359704f2f07b6c5f295a59739f79aeeb4f76fd6a603ae124d8fe9",
+    "samples/bandit_cases.py": "a74b80e653a9ea2191d366ba4ffe228a8b6578fd06723ecfd0065971f0f09f06",
+    "samples/clean.py": "b41532ef2d2dbc9d83ffaf5b43aea3310534e20c58e478af07cd896bad18bbf0",
+    "samples/context_far.py": "fe39a5c1f101ee0c2b65ff07cadb6c401adafae28d1a4a3997674c9a546394ff",
+    "samples/sql_fstring.py": "8be2aa99a704759b23877bb1d983497d193091426231e5fc6441ecc46ef4e685",
+    "samples/sql_safe_param.py": "b14041faf8a73610bdc0473d1c60da07e3c3e94e11424380bca20b0d125bca88",
+    "samples/secret_attr.py": "ba59eb5b1ef86cc40bd596ffcbdbeefb31986e80de079032b9848e7e283d1023",
+    "samples/secret_env.py": "90979e61a783dbdf28aba6c3a0722b30dc7a1041c826a292d2e868ea9c82469f",
+    "samples/shell_list_args.py": "52fc57f064215661edc6c57099a746c5d46946b1da3266680f78d4b9bd867352",
+    "samples/shell_near_constant.py": "67ce559697ef081781eea174d00f122972dada4559d79716fb1ff67b76921cdd",
+    "samples/two_findings.py": "08722ad77dbbd9f236f96e9f8ad188c7b1aa77bb83b8fed361245187bcc836fd",
+    "samples/syntax_error.py": "1f2d13cc863aef1fc4c39b78a5978d2e4638a14a683a43743a8fe621770e61bb"
+  },
+  "review_deadline_seconds": 1800,
+  "runs_requested": 1,
+  "days": [
+    {
+      "started": "2026-12-27T13:51:18+02:00",
+      "commit": "1616e28"
+    },
+    {
+      "started": "2026-12-27T20:51:28+02:00",
+      "commit": "0a4bd27"
+    },
+    {
+      "started": "2026-12-27T21:08:02+02:00",
+      "commit": "0a4bd27"
+    },
+    {
+      "started": "2026-12-28T09:57:33+02:00",
+      "commit": "1eb733b"
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "complete": true,
+      "totals": {
+        "cases_total": 13,
+        "cases_judged": 13,
+        "cases_matched": 12,
+        "matched_share": 0.923,
+        "target": "at least 12 of 13 cases (90%)",
+        "target_met": true,
+        "TP": 13,
+        "FN": 0,
+        "TN": 6,
+        "FP": 0,
+        "no_result": 0,
+        "TPR": 1.0,
+        "FPR": 0.0,
+        "score": 1.0,
+        "cards": 13,
+        "ready_share": 0.538,
+        "mean_attempts": 1.0,
+        "requests": {
+          "solo": 113
+        },
+        "seconds": 2420.76
+      },
+      "cases": [
+        {
+          "file": "samples/login.py",
+          "ran": "2026-12-27T13:51:19+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "Password is hard‑coded in source code."
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "SQL query is built by concatenating untrusted input."
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "subprocess.run uses shell=True with a concatenated argument, allowing command injection."
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 21
+          },
+          "seconds": 442.23,
+          "report_file": "reports/login-20261227-135841-02205cdc.json"
+        },
+        {
+          "file": "samples/injection.py",
+          "ran": "2026-12-27T13:58:41+02:00",
+          "matched": false,
+          "differences": [
+            "missing card: line 9 CWE-78 ready",
+            "unexpected card: line 9 CWE-78 needs_you"
+          ],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "User input is concatenated into a shell command, allowing command injection."
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 7
+          },
+          "seconds": 151.7,
+          "report_file": "reports/injection-20261227-140112-c11511b2.json"
+        },
+        {
+          "file": "samples/clean.py",
+          "ran": "2026-12-27T14:01:12+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 61.18,
+          "report_file": "reports/clean-20261227-140214-9d11f5fd.json"
+        },
+        {
+          "file": "samples/context_far.py",
+          "ran": "2026-12-27T14:02:14+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "false_positive",
+                "reason": "command is a constant string, not user-controlled"
+              }
+            ],
+            "cards": [],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 69.5,
+          "report_file": "reports/context_far-20261227-140323-5561e805.json"
+        },
+        {
+          "file": "samples/sql_fstring.py",
+          "ran": "2026-12-27T14:03:23+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "User input 'customer' is directly interpolated into SQL query, allowing injection."
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 9
+          },
+          "seconds": 197.01,
+          "report_file": "reports/sql_fstring-20261227-140640-6bbef86b.json"
+        },
+        {
+          "file": "samples/sql_safe_param.py",
+          "ran": "2026-12-27T14:06:40+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 61.25,
+          "report_file": "reports/sql_safe_param-20261227-140741-3b04376d.json"
+        },
+        {
+          "file": "samples/secret_attr.py",
+          "ran": "2026-12-27T14:07:41+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "API key is hardcoded in source code."
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 9
+          },
+          "seconds": 200.59,
+          "report_file": "reports/secret_attr-20261227-141102-ec735344.json"
+        },
+        {
+          "file": "samples/bandit_cases.py",
+          "ran": "2026-12-27T20:51:28+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "eval on user input allows code execution."
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real",
+                "reason": "pickle.loads can execute arbitrary code on untrusted data."
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real",
+                "reason": "yaml.load can construct arbitrary objects, unsafe."
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real",
+                "reason": "MD5 is weak for password hashing."
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real",
+                "reason": "requests with verify=False disables TLS verification."
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you",
+                "attempts": 1
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 33
+          },
+          "seconds": 723.88,
+          "report_file": "reports/bandit_cases-20261227-210332-a49ad18d.json"
+        },
+        {
+          "file": "samples/secret_env.py",
+          "ran": "2026-12-27T21:03:32+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 61.37,
+          "report_file": "reports/secret_env-20261227-210433-114bcf4c.json"
+        },
+        {
+          "file": "samples/shell_list_args.py",
+          "ran": "2026-12-28T09:57:34+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 39.7,
+          "report_file": "reports/shell_list_args-20261228-095813-5afbec05.json"
+        },
+        {
+          "file": "samples/shell_near_constant.py",
+          "ran": "2026-12-28T09:58:13+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "false_positive",
+                "reason": "cmd is a static constant string, not influenced by external input, so no injection risk."
+              }
+            ],
+            "cards": [],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 59.82,
+          "report_file": "reports/shell_near_constant-20261228-095913-300f7834.json"
+        },
+        {
+          "file": "samples/two_findings.py",
+          "ran": "2026-12-28T09:59:13+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "User‑controlled email is concatenated into SQL query, enabling injection."
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "Untrusted out_file is concatenated into a shell command via os.system, allowing injection."
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "solo": 13
+          },
+          "seconds": 291.1,
+          "report_file": "reports/two_findings-20261228-100404-13e22f20.json"
+        },
+        {
+          "file": "samples/syntax_error.py",
+          "ran": "2026-12-28T10:04:04+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "error",
+            "stop_reason": "syntax_error",
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "error",
+            "stop_reason": "solo: syntax_error"
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 61.43,
+          "report_file": "reports/syntax_error-20261228-100506-c2a879a6.json"
+        }
+      ],
+      "interrupted": [
+        {
+          "file": "samples/shell_list_args.py",
+          "ran": "2026-12-27T21:04:33+02:00",
+          "matched": null,
+          "differences": [
+            "status error, expected no_findings",
+            "stop reason solo: http_error (429), expected None"
+          ],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "error",
+            "stop_reason": "solo: http_error (429)"
+          },
+          "requests": {
+            "solo": 4
+          },
+          "seconds": 78.34,
+          "report_file": "reports/shell_list_args-20261227-210551-7acc520a.json"
+        },
+        {
+          "file": "samples/shell_list_args.py",
+          "ran": "2026-12-27T21:08:02+02:00",
+          "matched": null,
+          "differences": [
+            "status error, expected no_findings",
+            "stop reason solo: http_error (429), expected None"
+          ],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "error",
+            "stop_reason": "solo: http_error (429)"
+          },
+          "requests": {
+            "solo": 3
+          },
+          "seconds": 40.39,
+          "report_file": "reports/shell_list_args-20261227-210843-c272d7b0.json"
+        }
+      ]
+    }
+  ]
+}
