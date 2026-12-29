@@ -23,9 +23,9 @@ from state import apply_update
 
 
 class SoloFlow(Orchestrator):
-    def __init__(self, solo, deadline, keep_work=False, on_event=None):
+    def __init__(self, solo, deadline, keep_work=False, on_event=None, rag=False):
         # The same agent fills the three roles of the team.
-        super().__init__(solo, solo, solo, deadline, keep_work, on_event)
+        super().__init__(solo, solo, solo, deadline, keep_work, on_event, rag)
 
     def build_graph(self):
         return None  # no graph: run_steps below is the whole order

@@ -22,8 +22,12 @@ class PenTester(BaseAgent):
     def __init__(self, model, max_steps=config.MAX_STEPS, project_root=config.PROJECT_ROOT):
         super().__init__("pen_tester", model, max_steps, project_root)
 
-    def review(self, file_path):
-        return self.run({"file_path": file_path, "actions": [], "observations": []})
+    def review(self, file_path, rag=False):
+        """rag: the model also gets our notes about the findings, once both tools ran (models/llm_pen_tester.py)."""
+        state = {"file_path": file_path, "actions": [], "observations": []}
+        if rag:
+            state["rag"] = True
+        return self.run(state)
 
     def check_final(self, action, state):
         report = action.get("report")

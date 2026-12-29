@@ -92,6 +92,8 @@ def review_command(argv):
     parser.add_argument("--model", choices=MODELS, default="scripted", help="decision component (default: scripted)")
     parser.add_argument("--team", choices=("team", "single"), default="team",
                         help="team = three agents (default); single = one agent and one model do all the work")
+    parser.add_argument("--rag", action="store_true",
+                        help="give the pen_tester and the developer our notes about the weakness (knowledge/)")
     parser.add_argument("--keep-work", action="store_true", help="keep the run folders in .work/")
     parser.add_argument("--trace", action="store_true", help="also print the agent trace")
     add_context_flag(parser)
@@ -136,11 +138,13 @@ def review_command(argv):
         return agent
 
     if args.team == "single":
-        orchestrator = SoloFlow(prepare(SoloAgent(solo_model)), deadline, args.keep_work, on_event=on_event)
+        orchestrator = SoloFlow(prepare(SoloAgent(solo_model)), deadline, args.keep_work, on_event=on_event,
+                                rag=args.rag)
     else:
         orchestrator = Orchestrator(prepare(PenTester(pen_tester_model(args))),
                                     prepare(Developer(models["developer"]())),
-                                    prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event)
+                                    prepare(Tester(models["tester"]())), deadline, args.keep_work, on_event=on_event,
+                                    rag=args.rag)
     with simulated_transient(args.simulate_transient):
         state = orchestrator.review(args.file_path, run_id)
         # No usable file: the graph stopped in ask_user (interrupt) and waits for an answer.

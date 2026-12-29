@@ -25,6 +25,9 @@ One run of the single agent does not fit in one day of Groq's free plan, so it c
 
 --resume keeps every case that finished, also a failed one, so no result is ever replaced by a
 better one. Only a case that the provider's limit stopped runs again.
+
+--rag runs every review with --rag. Its result file says "rag": true, has another name
+(results-<model>-rag-<team>-...), and is never resumed together with a run without --rag.
 """
 
 import argparse
@@ -38,6 +41,7 @@ import time
 from collections import Counter
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,7 +63,7 @@ OUT_OF_QUOTA = "(429)"  # how a rate limit looks in a report's stop_reason: "tes
 NOTES = {"scripted": "SCRIPTED: no model was asked. This checks the pipeline, not the judgment of a real model.",
          "llm": "REAL-MODEL RUN: real providers answered, so another run can give other results."}
 # What must be the same on every day of one run. Otherwise it would mix results of two different things.
-SAME_ON_RESUME = ("team", "model", "model_names", "cases_sha256", "samples_sha256", "runs_requested")
+SAME_ON_RESUME = ("team", "model", "model_names", "cases_sha256", "samples_sha256", "runs_requested", "rag")
 
 
 # ---------- one case ----------
@@ -67,9 +71,13 @@ SAME_ON_RESUME = ("team", "model", "model_names", "cases_sha256", "samples_sha25
 def result_of(report):
     """What a case is judged by: the findings, the cards, the status and the stop reason of a report."""
     stop = report["stop_reason"]
+    cards = [{key: c[key] for key in ("line", "cwe", "status", "attempts")} for c in report["cards"]]
+    for card, full in zip(cards, report["cards"]):
+        if "notes" in full:  # only with --rag; not part of what is judged
+            card["notes"] = {"given": [note["id"] for note in full["notes"]["given"]], "cited": full["notes"]["cited"]}
     return {
         "findings": [{key: f[key] for key in ("line", "cwe", "verdict", "reason")} for f in report["findings"]],
-        "cards": [{key: c[key] for key in ("line", "cwe", "status", "attempts")} for c in report["cards"]],
+        "cards": cards,
         "status": report["status"],
         "stop_reason": stop,
     }
@@ -154,6 +162,10 @@ def totals(cases, results, complete, model):
         "requests": dict(requests),
         "seconds": round(sum(r["seconds"] for r in results), 2),
     }
+    notes = [card["notes"] for card in cards if "notes" in card]
+    if notes:  # only with --rag
+        data["cards_with_a_note"] = sum(bool(n["given"]) for n in notes)
+        data["cards_that_cite"] = sum(bool(n["cited"]) for n in notes)
     if model == "scripted":
         data["as_predicted"] = sum(r["matched"] != by_file[r["file"]]["scripted_expected_to_fail"] for r in judged)
     return data
@@ -196,11 +208,11 @@ def model_names(team):
 
 # ---------- the run ----------
 
-def review(file_path, team, model):
+def review(file_path, team, model, rag=False):
     """Run the real command in this process. Returns its report, or None if it printed none (a crash)."""
     out = io.StringIO()
     with redirect_stdout(out):
-        app.main(["review", file_path, "--team", team, "--model", model])
+        app.main(["review", file_path, "--team", team, "--model", model, *(["--rag"] if rag else [])])
     try:
         report = json.loads(out.getvalue())
     except ValueError:
@@ -222,11 +234,13 @@ class TeamResults:
     """The runs of one team, and its result file. The file is written after every case, so a
     stopped evaluation keeps what it has; it says INCOMPLETE until the last run is done."""
 
-    def __init__(self, team, model, cases, cases_file, runs, started, folder):
+    def __init__(self, team, model, cases, cases_file, runs, started, folder, rag=False):
         self.team, self.model, self.cases = team, model, cases
         self.providers = providers_of(team) if model == "llm" else {}
         self.stopped = False
-        self.path = Path(folder) / f"results-{model}-{team}-{started:%Y%m%d-%H%M%S}.json"
+        # Another name with --rag, so whoever lists the runs without it never takes this one for one of them.
+        name = f"{model}-rag-{team}" if rag else f"{model}-{team}"
+        self.path = Path(folder) / f"results-{name}-{started:%Y%m%d-%H%M%S}.json"
         # One entry per command that worked on this file: a run that was resumed has more than one.
         day = {"started": started.isoformat(timespec="seconds"), "commit": code_version()}
         self.data = {
@@ -248,6 +262,8 @@ class TeamResults:
             "days": [day],
             "runs": [],
         }
+        if rag:  # a run without --rag has no such key, like every run from before step 37
+            self.data["rag"] = True
 
     def resume(self, path):
         """Continue the unfinished run of an earlier result file, in that same file.
@@ -258,7 +274,7 @@ class TeamResults:
             return "not a readable result file"
         if not isinstance(old, dict) or old.get("state") != "INCOMPLETE":
             return "its state is not INCOMPLETE"
-        changed = [key for key in SAME_ON_RESUME if old.get(key) != self.data[key]]
+        changed = [key for key in SAME_ON_RESUME if old.get(key) != self.data.get(key)]
         if changed:
             return f"not the same as in that run: {', '.join(changed)}"
         for run in old["runs"]:
@@ -385,6 +401,9 @@ def print_table(all_results):
             print(f"{results.team:7}{run['run']:<4}{matched:9}{t['TP']:>4}{t['FN']:>4}{t['TN']:>4}{t['FP']:>4}"
                   f"{number(t['TPR']):>7}{number(t['FPR']):>7}{number(t['score']):>7}{number(t['ready_share']):>7}"
                   f"{number(t['mean_attempts']):>6}{sum(t['requests'].values()):>6}{t['seconds']:>8}  {target}")
+            if "cards_that_cite" in t:
+                print(f"        rag: {t['cards_with_a_note']} of {t['cards']} cards got a note, "
+                      f"{t['cards_that_cite']} cite one")
             if "as_predicted" in t:
                 print(f"        scripted: {t['as_predicted']} of {t['cases_judged']} cases ended as predicted")
         if results.stopped:
@@ -408,7 +427,11 @@ def main(argv=None, run_review=review, folder=ROOT / "eval"):
                         help="the single agent's requests today: a case that does not fit is left for another day")
     parser.add_argument("--resume", metavar="PATH",
                         help="continue an INCOMPLETE result file of the single agent; finished cases are kept")
+    parser.add_argument("--rag", action="store_true",
+                        help="run every review with --rag, into a result file of its own")
     args = parser.parse_args(argv)
+    if args.rag:
+        run_review = partial(run_review, rag=True)
     if args.runs < 1:
         parser.error("--runs must be 1 or more")
     if args.resume and args.team != "single":
@@ -431,7 +454,8 @@ def main(argv=None, run_review=review, folder=ROOT / "eval"):
             return 2
 
     started = datetime.now().astimezone()
-    all_results = [TeamResults(team, args.model, cases, args.cases, args.runs, started, folder) for team in teams]
+    all_results = [TeamResults(team, args.model, cases, args.cases, args.runs, started, folder, args.rag)
+                   for team in teams]
     if args.resume:
         [results] = all_results
         problem = results.resume(args.resume)

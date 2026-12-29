@@ -51,7 +51,7 @@ Scripted `review`: the card is `ready` (`subprocess.run([...])` without a shell,
 
 Bandit finds these five; analyze_code finds nothing. So every finding is
 Bandit-only: there is no attack test for it, and its card is always `needs_you`
-("partial proof: no attack test"). Only Bandit results with MEDIUM or HIGH
+("no attack test"). Only Bandit results with MEDIUM or HIGH
 severity and confidence count.
 
 | Line | CWE | Bandit rule | Why |

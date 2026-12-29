@@ -200,8 +200,8 @@ def test_cards_put_needs_you_first_and_have_every_field():
     assert [(c["id"], c["status"]) for c in report["cards"]] == [
         ("F2", "needs_you"), ("F1", "ready"), ("F3", "ready")]
     f1 = card(report, "F1")
-    assert set(f1) == {"id", "status", "cwe", "rule", "file", "line", "sources", "proof", "problem", "reason",
-                       "attack", "change", "diff", "checks", "attempts", "failed_attempts", "look_here"}
+    assert set(f1) == {"id", "status", "cwe", "rule", "file", "line", "sources", "proof", "proof_level", "problem",
+                       "reason", "attack", "change", "diff", "checks", "attempts", "failed_attempts", "look_here"}
     assert f1["proof"] == "attack test"
     assert card(report, "F3")["sources"] == [{"tool": "analyze_code", "rule": "shell_injection"},
                                              {"tool": "bandit", "rule": "B602"}]
@@ -351,14 +351,14 @@ def test_a_bandit_only_finding_is_checked_but_always_needs_you(calc_project):
 
     assert (f1["rule"], f1["status"], f1["attempts"]) == ("B307", "needs_you", 1)
     assert f1["sources"] == [{"tool": "bandit", "rule": "B307"}]
-    assert f1["proof"] == "partial proof: no attack test"
+    assert f1["proof"] == "no attack test"
     # rescan (with Bandit) says it is closed and the works test passed, but no attack test could run.
     assert f1["checks"] == {"closed": True, "new_findings": [], "works": "passed", "attack": "not_available"}
     assert f1["attack"] == {"before": "not_available", "after": "not_available"}
     assert f1["look_here"][0] == PARTIAL_NOTE
     assert f1["change"] == {"start_line": 2, "end_line": 2, "replacement": "    return int(text)"}
     md = render_markdown(report)
-    assert "partial proof: no attack test" in md and "bandit (B307)" in md
+    assert "- **הוכחה:** no attack test" in md and "bandit (B307)" in md
 
 
 def test_a_bandit_only_finding_gets_one_attempt_and_no_retry(calc_project):
@@ -396,6 +396,6 @@ def test_scripted_review_of_bandit_cases_gives_five_partial_proof_cards(capsys):
     assert [(c["id"], c["rule"], c["status"]) for c in report["cards"]] == [
         ("F1", "B307", "needs_you"), ("F2", "B301", "needs_you"), ("F3", "B506", "needs_you"),
         ("F4", "B324", "needs_you"), ("F5", "B501", "needs_you")]
-    assert {c["proof"] for c in report["cards"]} == {"partial proof: no attack test"}
+    assert {c["proof"] for c in report["cards"]} == {"no attack test"}
     # No attack test runs on the original for a Bandit-only finding.
     assert {c["attack"]["before"] for c in report["cards"]} == {"not_available"}

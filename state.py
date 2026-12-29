@@ -55,6 +55,10 @@ class ReviewState(TypedDict, total=False):
     """The finding being worked on. Set by next_finding; None when none is left."""
     attack_before: str
     """Its attack test on an unchanged copy (expected: failed). Set by next_finding."""
+    notes: list
+    """Our notes for the developer about this finding (main.py review --rag). Set by next_finding, only with --rag.
+    No reducer: each finding needs only its own notes. A reducer would add them to the notes of the
+    finding before it, and the developer would get notes about another weakness."""
     attempts: list
     """Its attempts so far: {"number", "proposal", "verification", "feedback"}.
     Emptied by next_finding; develop and verify add one per attempt."""
