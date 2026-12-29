@@ -69,7 +69,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 </div>
 
-עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`scripts/` (הדמו, הגרף ויצירת המסמכים), ‏`experiments/` (ההשוואות), ‏`eval/` (ההערכה), ‏`extras/` (ההרחבות, ראו `extras/README.md`) ו־`colab/` (המחברת).
+עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), ‏`knowledge/` (הפתקים של `--rag`), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`scripts/` (הדמו, הגרף ויצירת המסמכים), ‏`experiments/` (ההשוואות), ‏`eval/` (ההערכה), ‏`extras/` (ההרחבות, ראו `extras/README.md`) ו־`colab/` (המחברת).
 
 ‏`lesson4_loop/`: לולאת ה־`while` של שיעור 4, כפי שהייתה לפני אבן דרך 2, נשמרה כאן להשוואה בלבד. האפליקציה לא משתמשת בה, והטסטים בודקים שה־subgraph נותן בדיוק אותן ריצות.
 
@@ -325,6 +325,23 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv/bin/python experiments/team_vs_single.py
 ```
 
+### פתקים על החולשה (`--rag`)
+
+עם `--rag` האפליקציה מחפשת בתיקייה `knowledge/` פתק קצר על החולשה, ומצרפת אותו להודעה: ל־pen_tester לפני ה־verdict, ול־developer לפני התיקון. ברירת המחדל היא בלי פתקים.
+הכרטיס מראה אילו פתקים ה־developer קיבל ואילו הוא ציטט. ציטוט לא אומר שהתיקון נכון: הבדיקות נשארות אותן בדיקות. כשאין פתק על החוק, הדוח אומר "אין מקור במאגר לחוק הזה".
+
+```
+# Windows
+.venv\Scripts\python.exe main.py review samples/login.py --rag
+.venv\Scripts\python.exe experiments/retrieval_eval.py
+
+# macOS / Linux
+.venv/bin/python main.py review samples/login.py --rag
+.venv/bin/python experiments/retrieval_eval.py
+```
+
+‏`--rag` עובד גם עם `--team single` ועם `--model llm`. הפקודה השנייה בודקת, בלי מודל, אם החיפוש מוצא את הפתק הנכון לכל ממצא ב־`samples/`. המספרים: [docs/EVALUATION.md](docs/EVALUATION.md), סעיף 7.
+
 ### מגבלות זמן
 
 - ‏`HTTP_TIMEOUT` (30 שניות) הוא גבול קשיח לבקשה שלמה למודל, גם אם השרת שולח בייטים לאט.
@@ -432,6 +449,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 - אם כבר שלחתם היום בקשות ל־OpenRouter, הורידו אותן מ־`--max-requests` (ברירת מחדל 45). כשהתקרה או המכסה נגמרות, הקובץ נשאר `INCOMPLETE` ואין לו מדד הצלחה.
 - **מדד ההצלחה:** לפחות 90% מהמקרים (12 מתוך 13) בכל ריצה של מודל אמיתי, וכל ריצה לבד.
+- ‏`--rag` מריץ את כל המקרים עם פתקים, וכותב קובץ בשם אחר (`results-<model>-rag-<team>-...`). אי אפשר להמשיך עם `--resume` ריצה שהתחילה בלי `--rag`, וגם לא להפך.
 
 ## הרצת הטסטים
 

@@ -35,14 +35,17 @@ def find_notes(finding, purpose):
     us lose a note, but it can never bring in a note about another rule: the names of the rules
     come from our tools."""
     rules = rule_names(finding)
-    query = " ".join([finding["cwe"], *sorted(rules), finding.get("message", ""), finding["evidence"]])
+    return [chunk for chunk in best_chunks(finding, purpose) if rules & set(chunk["rules"])]
+
+
+def best_chunks(finding, purpose):
+    """The best chunk of each section by score only, whatever it is about. Never give these to an agent:
+    find_notes checks them first. experiments/retrieval_eval.py compares the two."""
+    query = " ".join([finding["cwe"], *sorted(rule_names(finding)), finding.get("message", ""), finding["evidence"]])
     found = search(query, len(load_chunks()))
-    notes = []
-    for section in SECTIONS[purpose]:
-        best = next((chunk for chunk in found if chunk["id"].endswith(f"/{section}")), None)
-        if best and rules & set(best["rules"]):
-            notes.append(best)
-    return notes
+    best = [next((chunk for chunk in found if chunk["id"].endswith(f"/{section}")), None)
+            for section in SECTIONS[purpose]]
+    return [chunk for chunk in best if chunk]
 
 
 def search(query, k):
