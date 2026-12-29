@@ -126,6 +126,14 @@ def test_the_level_of_every_card_of_the_samples(name, expected):
     assert "הוכחה חלקית" not in md  # no other text of the card says another level
 
 
+@pytest.mark.parametrize("name, proof", [("context_far", "no attack test"), ("injection", "attack test")])
+def test_the_proof_field_says_if_this_file_has_an_attack_test(name, proof):
+    """Both findings are a shell_injection of our own scanner, but context_far.py has no attack test."""
+    [card] = scripted("team", False).review(f"samples/{name}.py")["final_report"]["cards"]
+
+    assert card["rule"] == "shell_injection" and card["proof"] == proof
+
+
 # ---------- the model's words ----------
 
 class ClaimingDeveloper(FakeDeveloper):

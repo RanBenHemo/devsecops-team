@@ -101,7 +101,7 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=(), giv
         "file": file_path,
         "line": finding["line"],
         "sources": finding.get("sources", []),
-        "proof": PARTIAL_PROOF if partial else FULL_PROOF,
+        "proof": PARTIAL_PROOF if attack_before == "not_available" else FULL_PROOF,
         "proof_level": proof_level(attack_before, checks),
         "problem": PROBLEMS.get(finding["rule"]) or finding.get("message") or "חולשה שהכלי מצא. קרא את הנימוק.",
         "reason": finding.get("reason", ""),

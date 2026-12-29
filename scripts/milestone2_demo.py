@@ -4,6 +4,7 @@ The scripted models only: no key, no network to a model, no cost. The notebook o
 calls these functions, so all the code stays in .py files.
 
     review_demo()             one review run, with its node_log (the readable trace of the graph)
+    rag_demo()                the same review with notes (--rag): the proof level and the cited note of each card
     ask_user_demo()           no file -> interrupt -> resume on the same thread_id -> complete
     two_conversations_demo()  two thread_ids: one waits for an answer while the other ends
     paths_demo()              the four paths from the saved traces in docs/traces/path_*.json
@@ -53,10 +54,10 @@ EVALUATION_NOTE = ("The target is 12 of 13 in every real run. Team runs 4 (befor
                    "(after both fixes) all reached 13 of 13, so the table does not prove that the fixes helped.")
 
 
-def scripted_team():
+def scripted_team(rag=False):
     """The three agents with the scripted models, in one compiled graph (one checkpointer)."""
     return Orchestrator(PenTester(ScriptedPenTesterModel()), Developer(ScriptedDeveloperModel()),
-                        Tester(ScriptedTesterModel()), Deadline(config.REVIEW_DEADLINE_SECONDS))
+                        Tester(ScriptedTesterModel()), Deadline(config.REVIEW_DEADLINE_SECONDS), rag=rag)
 
 
 def print_node_log(state):
@@ -85,6 +86,17 @@ def review_demo(file_path=ANSWER):
     print(f"review {file_path} | run_id {state['run_id']} | {len(state['node_log'])} node runs")
     print_node_log(state)
     print_result(state)
+    print_seconds(started)
+    return state
+
+
+def rag_demo(file_path=ANSWER):
+    """The same scripted team, with notes about the weakness (--rag). One row per card. Returns the final state."""
+    started = time.perf_counter()
+    state = scripted_team(rag=True).review(file_path)
+    print(f"review {file_path} with notes (--rag) | card, status, proof level, cited note")
+    for card in state["final_report"]["cards"]:
+        print(f"  {card['id']} {card['status']} {card['proof_level']} {', '.join(card['notes']['cited']) or '-'}")
     print_seconds(started)
     return state
 
@@ -203,7 +215,8 @@ def evaluation_demo(folder=ROOT / "eval"):
 
 
 def main():
-    for title, demo in (("review with node_log", review_demo), ("ask_user: interrupt and resume", ask_user_demo),
+    for title, demo in (("review with node_log", review_demo), ("notes and proof levels", rag_demo),
+                        ("ask_user: interrupt and resume", ask_user_demo),
                         ("two conversations", two_conversations_demo), ("the four paths", paths_demo),
                         ("the evaluation runs", evaluation_demo)):
         print(f"=== {title} ===")
