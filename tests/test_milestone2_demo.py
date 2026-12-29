@@ -21,6 +21,42 @@ def test_review_demo_prints_the_node_log(capsys):
         assert entry["summary"] in out
 
 
+def test_rag_demo_prints_one_short_row_per_card(capsys):
+    state = milestone2_demo.rag_demo()
+    title, *rows, seconds = capsys.readouterr().out.splitlines()
+
+    assert "samples/login.py" in title and "--rag" in title and seconds.startswith("  time: ")
+    assert [row.strip() for row in rows] == [
+        "F1 ready full cwe-798/fix", "F2 ready full cwe-89/fix", "F3 ready full cwe-78/fix"]
+    assert state["final_report"]["status"] == "complete"
+
+
+def test_rag_demo_leaves_review_demo_without_notes(capsys):
+    milestone2_demo.rag_demo()
+    capsys.readouterr()
+
+    state = milestone2_demo.review_demo()
+
+    assert "notes" not in state and not any("notes" in card for card in state["cards"])
+    out = capsys.readouterr().out
+    assert "cwe-" not in out and "report: complete | file: samples/login.py | cards: F1 ready, F2 ready, F3 ready" in out
+
+
+def test_the_notebook_has_the_notes_section_after_section_5_and_the_new_tag():
+    path = config.PROJECT_ROOT / "colab" / "devsecops_final.ipynb"
+    cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+    sources = ["".join(cell["source"]) for cell in cells]
+    titles = {line[len("## "):].split(".")[0]: number for number, source in enumerate(sources)
+              for line in source.splitlines() if line.startswith("## ")}
+
+    assert list(titles) == ["1", "2", "3", "4", "5", "5ב", "6", "7", "8", "9", "10"]
+    assert "## 5ב. פתקים ורמות הוכחה · חי, אם נשאר זמן" in sources[titles["5ב"]]
+    assert cells[titles["5ב"] + 1]["cell_type"] == "code"
+    assert 'rag_demo("samples/login.py")' in sources[titles["5ב"] + 1]
+    assert [line for source in sources for line in source.splitlines() if line.startswith("REF = ")] == [
+        'REF = "presentation-2"']
+
+
 def test_ask_user_demo_stops_then_resumes_on_the_same_thread(capsys):
     paused, final = milestone2_demo.ask_user_demo()
     out = capsys.readouterr().out

@@ -76,9 +76,9 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 ## הרצה ב־Google Colab
 
 הכפתור "Open in Colab" למעלה פותח את המחברת `colab/devsecops_final.ipynb`. ב־Colab בוחרים Runtime → Run all.
-המחברת מורידה את הריפו (התג `presentation`), מדפיסה את ה־commit שרץ, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
+המחברת מורידה את הריפו (התג `presentation-2`), מדפיסה את ה־commit שרץ, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
 אחר כך היא מציירת את גרף הצוות ואת ה־subgraph של הסוכן, ומריצה עם המודל המדומה את הדמואים של `scripts/milestone2_demo.py`:
-ריצת review עם `node_log`, מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`), ארבעת המסלולים ושתי שיחות נפרדות.
+ריצת review עם `node_log`, אותה ריצה עם פתקים ורמות הוכחה (`--rag`), מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`), ארבעת המסלולים ושתי שיחות נפרדות.
 היא מציגה גם טבלה של ריצות ההערכה עם מודלים אמיתיים, מהקבצים השמורים `eval/results-llm-*.json`, בלי לשלוח בקשות.
 את הגרפים היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png` (לגרף הצוות) או את טקסט ה־Mermaid. כדי ליצור את התמונה מחדש:
 
