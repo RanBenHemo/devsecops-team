@@ -39,17 +39,18 @@ PATHS = ("success", "missing_info", "transient", "budget")  # the files docs/tra
 # The second fix is the rule of step 35: an early or mislabelled answer is refused once too.
 # The label is written by hand: run 4 was made after the fix was committed, but on older code.
 BEFORE, AFTER, AFTER_BOTH = "before the fix", "after the fix", "after both fixes"
-FIX_LABELS = {  # AFTER_BOTH: for the runs made after step 35, none yet
+FIX_LABELS = {
     "results-llm-team-20261222-172553.json": BEFORE,
     "results-llm-team-20261224-212209.json": BEFORE,
     "results-llm-team-20261225-001814.json": BEFORE,
     "results-llm-team-20261225-232921.json": BEFORE,
     "results-llm-team-20261227-123050.json": AFTER,
+    "results-llm-team-20261228-214702.json": AFTER_BOTH,
     "results-llm-single-20261222-230531.json": BEFORE,
     "results-llm-single-20261227-135118.json": AFTER,
 }
-EVALUATION_NOTE = ("The target is 12 of 13 in every real run. Team runs 4 (before the fix) and 5 (after it) both "
-                   "reached 13 of 13, so the results do not show that the step 32 rule caused the improvement.")
+EVALUATION_NOTE = ("The target is 12 of 13 in every real run. Team runs 4 (before the fix), 5 (after the fix) and 6 "
+                   "(after both fixes) all reached 13 of 13, so the table does not prove that the fixes helped.")
 
 
 def scripted_team():
