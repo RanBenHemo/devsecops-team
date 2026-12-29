@@ -36,6 +36,9 @@ def apply_report(report_path, ids):
             return _refuse(f"{card_id} is not in the report")
         if cards[card_id].get("status") != "ready":
             return _refuse(f"{card_id} is not ready (status {cards[card_id].get('status')})")
+        level = cards[card_id].get("proof_level", "full")  # a report from before step 38 has no level
+        if level != "full":
+            return _refuse(f"{card_id} has no full proof (proof_level {level})")
         problem = _card_problem(cards[card_id])
         if problem:
             return _refuse(f"{card_id} is malformed: {problem}")

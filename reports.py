@@ -29,9 +29,11 @@ STATUS_ORDER = {"needs_you": 0, "ready": 1}
 # What the report keeps of each finding (state.Finding).
 FINDING_FIELDS = ("id", "line", "cwe", "rule", "verdict", "reason", "sources")
 FULL_PROOF = "attack test"
-PARTIAL_PROOF = "partial proof: no attack test"
-PARTIAL_NOTE = ("הוכחה חלקית: רק Bandit מצא את הממצא הזה, ואין לו טסט התקפה. הבדיקות מראות רק ש־Bandit"
+PARTIAL_PROOF = "no attack test"
+PARTIAL_NOTE = ("רק Bandit מצא את הממצא הזה, ואין לו טסט התקפה. גם אם כל הבדיקות עוברות, הן מראות רק ש־Bandit"
                 " כבר לא מדווח עליו ושהקוד עדיין עובד, לא שההתקפה נחסמה. לכן הכרטיס תמיד צריך אותך.")
+
+LEVEL_TEXT = {"full": "הוכחה מלאה", "partial": "הוכחה חלקית", "none": "אין הוכחה"}
 
 NO_NOTE = "אין מקור במאגר לחוק הזה"
 CITATION_NOTE = "ציטוט מראה באיזה פתק ה־developer השתמש, לא שהתיקון נכון."
@@ -39,6 +41,30 @@ CITATION_NOTE = "ציטוט מראה באיזה פתק ה־developer השתמש,
 
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def evidence(attack_before, checks):
+    """The five pieces of evidence for a fix, each True or False. They come from the tool results only."""
+    return {
+        "טסט התקפה שנכשל על הקובץ המקורי": attack_before == "failed",
+        "טסט התקפה שעבר אחרי התיקון": checks["attack"] == "passed",
+        "חולשה שנסגרה (closed)": checks["closed"] is True,
+        "סריקה בלי ממצאים חדשים": checks["new_findings"] == [],
+        "טסטי works שעברו": checks["works"] == "passed",
+    }
+
+
+def proof_level(attack_before, checks):
+    """How much was really proven: "full", "partial" or "none". The application decides, never a model.
+
+    full: all five pieces of evidence. Only a full proof can be ready.
+    none: no check of the fix gave a good result, for example because no fix was proposed.
+    An empty new_findings alone is not a good result: a change that fixes nothing has it too."""
+    if all(evidence(attack_before, checks).values()):
+        return "full"
+    if checks["closed"] is not True and checks["works"] != "passed" and checks["attack"] != "passed":
+        return "none"
+    return "partial"
 
 
 def make_card(file_path, finding, status, attack_before, attempts, notes=(), given_notes=None):
@@ -50,7 +76,9 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=(), giv
     last = attempts[-1] if attempts else {}
     proposal = last.get("proposal") or {}
     verification = last.get("verification") or {}
-    failed = attempts[:-1] if status == "ready" else attempts
+    # An approved attempt did not fail, also when its proof is not full and the card needs a human.
+    approved = status == "ready" or verification.get("verdict") == "approve"
+    failed = attempts[:-1] if approved else attempts
     checks = {
         "closed": verification.get("closed"),
         "new_findings": verification.get("new_findings"),
@@ -74,6 +102,7 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=(), giv
         "line": finding["line"],
         "sources": finding.get("sources", []),
         "proof": PARTIAL_PROOF if partial else FULL_PROOF,
+        "proof_level": proof_level(attack_before, checks),
         "problem": PROBLEMS.get(finding["rule"]) or finding.get("message") or "חולשה שהכלי מצא. קרא את הנימוק.",
         "reason": finding.get("reason", ""),
         "attack": {"before": attack_before, "after": checks["attack"]},
@@ -93,6 +122,9 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=(), giv
 def _look_here(status, attack_before, checks, verification, notes, partial=False):
     """What a human should check: the tester's note, and what the application could not verify."""
     items = list(notes)
+    if status == "needs_you" and verification.get("verdict") == "approve":
+        missing = [name for name, found in evidence(attack_before, checks).items() if not found]
+        items.append(f"ה־tester אישר, אבל ההוכחה לא מלאה. חסר: {', '.join(missing)}.")
     if verification.get("verdict") == "human" and verification.get("feedback"):
         items.append(f"הערת ה־tester לאדם: {verification['feedback']}")
     if attack_before != "failed" and not partial:  # partial: the note above already says there is no attack test
@@ -213,6 +245,7 @@ def _render_card(card):
         "",
         f"- **מיקום:** `{card['file']}`, שורה {card['line']}",
         "- **נמצא על ידי:** " + (", ".join(f"{s['tool']} ({s['rule']})" for s in card["sources"]) or "-"),
+        f"- **רמת ההוכחה:** {LEVEL_TEXT[card['proof_level']]}",
         f"- **הוכחה:** {card['proof']}",
         f"- **הבעיה:** {card['problem']}",
         f"- **נימוק ה־pen_tester:** {card['reason']}",

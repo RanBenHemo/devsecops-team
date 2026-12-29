@@ -241,12 +241,13 @@ class Orchestrator:
         verification = checked["verification"].to_dict()
         attempt = {"number": number, "proposal": proposal, "verification": verification,
                    "feedback": verification["feedback"]}
-        if verification["verdict"] == "approve" and not only_bandit(finding):
+        full = reports.proof_level(state["attack_before"], verification) == "full"
+        if verification["verdict"] == "approve" and full:
             card = self.card(state, "ready", attempts + [attempt])
             return {"runs": runs, "attempts": attempts + [attempt], "cards": [card], "outcome": "done"}
         if verification["verdict"] == "retry":
             return self.after_failed_attempt(state, runs, attempt)
-        card = self.card(state, "needs_you", attempts + [attempt])  # human, or approve without an attack test
+        card = self.card(state, "needs_you", attempts + [attempt])  # human, or approve without a full proof
         return {"runs": runs, "attempts": attempts + [attempt], "cards": [card], "outcome": "done"}
 
     def report(self, state):
