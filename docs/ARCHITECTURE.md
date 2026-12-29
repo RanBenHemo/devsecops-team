@@ -180,6 +180,7 @@ graph TD;
 | `queue` | ממצאי `real` שעוד לא התחילו | `scan` ממלא, `next_finding` לוקח אחד אחד. |
 | `finding` | הממצא שעובדים עליו | `next_finding`. None כשלא נשאר. |
 | `attack_before` | טסט ה־attack על עותק בלי שינוי (צפוי: `failed`) | `next_finding`. |
+| `notes` | הפתקים שה־developer מקבל על הממצא הנוכחי. קיים רק עם `--rag` | `next_finding`, מחדש לכל ממצא. בלי reducer, כי הפתקים של הממצא הקודם צריכים להיעלם. |
 | `attempts` | הניסיונות על הממצא הנוכחי | `next_finding` מרוקן, `develop` ו־`verify` מוסיפים. |
 | `proposal` | ההצעה האחרונה של developer, שמחכה ל־verify | `develop`. מתנקה ב־retry. |
 | `outcome` | מה ש־develop או verify החליטו | רק הקשתות המותנות קוראות אותו. |
@@ -467,6 +468,7 @@ flowchart LR
         workspace["workspace.py"]
         errors["errors.py<br/>(ToolError)"]
         apply_fixes["apply_fixes.py"]
+        knowledge["knowledge.py<br/>(RAG)"]
         mocks["mocks.py<br/>(MOCK, לטסטים ולהדגמה)"]
     end
 
@@ -478,7 +480,7 @@ flowchart LR
     solo_flow --> orchestrator & state
     solo --> base_agent & pen_tester & developer & tester & state & config
 
-    orchestrator --> config & state & reports & registry & workspace & findings
+    orchestrator --> config & state & reports & registry & workspace & findings & knowledge
     reports --> config & findings
     apply_fixes --> config & reports & registry & patch & verify & workspace
 
@@ -489,7 +491,7 @@ flowchart LR
     tester --> base_agent & state & verify & workspace & config
 
     llm_pen & llm_dev & llm_tst --> llm_adapter & llm_common & config
-    llm_pen --> workspace
+    llm_pen --> workspace & findings & knowledge
     llm_solo --> llm_pen & llm_dev & llm_tst & llm_adapter & llm_common & state & config
     llm_common --> mbase & config
     scripted --> mbase & verify & findings & state
@@ -503,6 +505,7 @@ flowchart LR
     mocks --> errors
     patch --> config
     analyze --> config
+    knowledge --> config & findings
 ```
 
 `scripts/make_tools_doc.py` מייבא את `contracts.py` וכותב ממנו את `docs/TOOLS.md`.
@@ -517,7 +520,7 @@ flowchart LR
 
 **אף קובץ ליבה לא מייבא את `eval` או את `extras`.** ‏`tests/test_core_imports.py` בודק את זה בכל קובץ `.py` בשורש, ב־`agents/`, ב־`tools/` וב־`models/`.
 
-‏`tools/knowledge.py` (שלב 37) מייבא רק את `config.py` ואת `tools/findings.py`. בינתיים רק `tests/test_knowledge.py` מייבא אותו: אף סוכן עוד לא מקבל פתקים, ולכן הריצות לא השתנו.
+‏`tools/knowledge.py` (שלב 37) מייבא רק את `config.py` ואת `tools/findings.py`. שני קבצים קוראים לו: `orchestrator.py` (הפתקים ל־developer ולדוח) ו־`models/llm_pen_tester.py` (הפתקים ל־pen_tester). החיפוש רץ רק עם `--rag`. בלי הדגל ההודעות, הכרטיסים והדוח נשארים כמו לפני שלב 37.
 על 15 הממצאים ב־`samples/` החיפוש נתן את הקטעים הנכונים ב־24 מתוך 24 פניות (12 ממצאים שיש להם פתק, לשיפוט ולתיקון), ולא נתן כלום ב־6 מתוך 6 (3 ממצאים בלי פתק). בלי בדיקת החוק הוא לא היה נעצר באף אחת מה־6.
 **זה מבחן קל:** את הפתקים כתבנו בעצמנו, על אותן חולשות שיש בדוגמאות, ומילים משמות החוקים מופיעות בהם. המספרים לא מראים איך החיפוש יעבוד על קוד אחר, ולא אם הפתקים עוזרים למודל.
 
@@ -534,11 +537,11 @@ flowchart LR
 
 | קובץ | סוג | מה הוא עושה | בעלים |
 |---|---|---|---|
-| `main.py` | ליבה | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` הקובץ אופציונלי: בלי קובץ שמיש הגרף שואל (‏`interrupt`), בטרמינל התשובה נקראת מ־stdin, ואחרת השאלה מודפסת וקוד היציאה הוא 4. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). | ⚙️ |
+| `main.py` | ליבה | נקודת הכניסה: `review`, ‏`apply` והמעבר הבודד הישן. מדפיס את הדוחות ומחזיר קוד יציאה. קריסה לא צפויה מחזירה 2. ב־`review` הקובץ אופציונלי: בלי קובץ שמיש הגרף שואל (‏`interrupt`), בטרמינל התשובה נקראת מ־stdin, ואחרת השאלה מודפסת וקוד היציאה הוא 4. ב־`review` יש גם `--team team|single` (סעיף 1ה), `--trace-out PATH` (כותב קובץ trace) ו־`--simulate-transient TOOL:N` (‏MOCK להדגמה: הכלי נכשל בשגיאה זמנית ב־N הניסיונות הראשונים, ואחר כך הכלי האמיתי חוזר למקומו). ‏`--rag` נותן ל־pen_tester ול־developer פתקים על החולשה (סעיף 5). כבוי כברירת מחדל. | ⚙️ |
 | `trace_file.py` | ליבה | קובץ ה־trace של ריצת `review` אחת: `TraceRecorder` (שורות `graph`, ‏`step`, ‏`end`, ‏`report`, ובכל אחת `run_id`; עם `--team single` גם `team` בכותרת), ‏`summarize` (רק ערכים קצרים מתוצאה) ו־`structure` (מה שצריך להישאר זהה בין שתי ריצות). | ⚙️ |
-| `orchestrator.py` | ליבה | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. | ⚙️ |
+| `orchestrator.py` | ליבה | גרף ה־LangGraph של `review`: הצמתים, הקשתות המותנות, עד 3 ניסיונות לכל ממצא (אחד לממצא של Bandit בלבד) והכרטיסים. מקומפל עם `InMemorySaver`, וכל ריצה רצה עם `thread_id = run_id` (`run_config`). ‏`run_steps` מריץ את הגרף, והסיבות ומספרי הבקשות נכתבים לפי שם הסוכן. הצומת `ask_user` (‏`interrupt`), ‏`resume()`, הבדיקה `file_problem` של הקובץ, ו־`logged`, שכותב את `node_log`. עם `rag=True`, ‏`next_finding` מחפש את הפתקים לתיקון, ו־`report` רושם אילו פתקים ה־pen_tester קיבל על כל ממצא. | ⚙️ |
 | `solo_flow.py` | ליבה | ‏`review --team single`: ‏`SoloFlow` יורש מ־`Orchestrator`, לא בונה גרף, ו־`run_steps` שלו הוא לולאת Python שקוראת לאותם צמתים לפי הסדר (סעיף 1ה). מחבר את העדכונים עם `apply_update`, כמו ה־reducers. | ⚙️ |
-| `reports.py` | ליבה | בונה את רשימת כל הממצאים ואת כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. | ⚙️ |
+| `reports.py` | ליבה | בונה את רשימת כל הממצאים ואת כרטיסי ההחלטה, עם המקורות ורמת ההוכחה, וכותב אותם ל־`reports/` כקובצי `.json` ו־`.md`, עם ה־sha256 של המקור וה־`run_id` (גם בשם הקובץ). בשם הקובץ נשארים רק תווים בטוחים, ובלי קובץ השם מתחיל ב־`no-file`. עם `--rag`, הכרטיס מראה אילו פתקים ה־developer קיבל ואילו הוא ציטט, ורשימת הממצאים מראה את הפתקים של ה־pen_tester. כשאין פתק כתוב "אין מקור במאגר לחוק הזה". | ⚙️ |
 | `config.py` | ליבה | כל ההגדרות: ספקים, הספק של הסוכן היחיד (`SOLO_PROVIDER`), מגבלות צעדים וזמן, תיקיות, וטעינת `.env` בלי להדפיס אותו. | ⚙️ |
 | `state.py` | ליבה | ה־State של ריצת `review` (`ReviewState`, עם docstring לכל שדה ו־reducers על `cards`, ‏`not_done` ו־`node_log`), ‏`apply_update()` (אותו חיבור בלי LangGraph), ‏`new_run_id()`, ‏`phase()` (השלב של הסוכן היחיד), וצורות הנתונים שהסוכנים מחזירים (ממצא, דוח, הצעה, אימות), עם בדיקת סטטוסים. | ⚙️ |
 | `deadline.py` | ליבה | מגבלת זמן אחת לכל ריצה של `main.py`, שכל הסוכנים והלקוח בודקים. ‏`restart()` מתחיל אותה מחדש כשהגרף ממשיך אחרי שאלה לאדם. | ⚙️ |
@@ -548,18 +551,18 @@ flowchart LR
 | `lesson4_loop/__init__.py` | עזר | הופך את `lesson4_loop/` לחבילה, כדי שהטסטים יוכלו לייבא את הלולאה הישנה. | ⚙️ |
 | `lesson4_loop/base_agent_loop.py` | עזר | לולאת ה־`while` של שיעור 4, כפי שהייתה ב־`base_agent.py` לפני M2-1, בלי שינוי (חוץ מהערה בראש הקובץ). להשוואה בלבד: האפליקציה לא משתמשת בה. | ⚙️ |
 | `agents/pen_tester.py` | ליבה | בודק ששני הכלים רצו על הקובץ, ושהמודל נתן verdict אחד לכל ממצא מאוחד, בלי להוסיף, להשמיט או לשכפל. ‏`check_clarify` ו־`check_answer` דוחים שאלה או תשובה שבאה לפני ששני הכלים רצו. | 🔴 |
-| `agents/developer.py` | ליבה | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. ‏`check_answer` דוחה הצעה עם `finding_id` של ממצא אחר. | 🔵 |
+| `agents/developer.py` | ליבה | מריץ ריצה לכל ממצא `real`, בודק את ההצעה ובונה את ה־diff מחדש בעצמו. ‏`check_answer` דוחה הצעה עם `finding_id` של ממצא אחר. ‏`check_citations` משאיר רק ציטוטים של פתקים שהאפליקציה באמת נתנה. | 🔵 |
 | `agents/tester.py` | ליבה | מכין עותק לכל הצעה, מריץ את המודל ומאשר approve רק כשכל הבדיקות עברו. ‏`check_answer` דוחה כל verdict שבא לפני ששתי הבדיקות רצו על העותק. | 🟢 |
 | `agents/solo.py` | ליבה | הסוכן היחיד: יורש משלושת הסוכנים, ובכל ריצה מפעיל את הבדיקות של השלב (`scan`, ‏`fix`, ‏`verify`). | ⚙️ |
 | `models/__init__.py` | ליבה | קובץ ריק שהופך את `models/` לחבילה. | ⚙️ |
 | `models/base.py` | ליבה | המחלקה הבסיסית של מודל החלטות: `decide`, `last_retries`, `set_deadline`, ו־`start_run`, שמאפס את המונים של המודל בתחילת כל ריצה. | ⚙️ |
 | `models/llm_adapter.py` | ליבה | לקוח HTTP לממשקי צ'אט בסגנון OpenAI: timeout קשיח, retry, מרווח בין בקשות, המתנה לפי טוקנים ב־Groq ושגיאות בלי המפתח. ‏`choose_answer` בוחר בין `content` לפעולה שבסוף `reasoning`. ‏`model_env` קובע איזה משתנה בוחר את המודל (הסוכן היחיד: `SOLO_MODEL`). | ⚙️ |
-| `models/llm_common.py` | ליבה | קוד משותף למודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. | ⚙️ |
-| `models/llm_pen_tester.py` | ליבה | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). ההודעות נבנות ב־`scan_messages`, שגם הסוכן היחיד משתמש בה. | 🔴 |
-| `models/llm_developer.py` | ליבה | ה־prompt של developer והמודל שמדבר עם Gemini. ההודעות נבנות ב־`fix_messages`, שגם הסוכן היחיד משתמש בה. | 🔵 |
+| `models/llm_common.py` | ליבה | קוד משותף למודלי ה־LLM: בניית ההודעות (`build_messages`, עם מצב `full` או `reduced` ועם כל הקובץ כשמעבירים אותו), פענוח ה־JSON ומחלקת הבסיס. ‏`notes_text` כותב את הפתקים כ־DATA. | ⚙️ |
+| `models/llm_pen_tester.py` | ליבה | ה־prompt של pen_tester והמודל שמדבר עם Groq. מקבל `context_mode`, ובמצב `full` שולח גם את כל הקובץ. בסוף כל בקשה מוסיף את ה־"Application note" (`progress`). ההודעות נבנות ב־`scan_messages`, שגם הסוכן היחיד משתמש בה. עם `--rag`, ‏`judge_notes` מחפש פתקים לממצאים המאוחדים אחרי ששני הכלים הצליחו, וההודעה איתם באה לפני ה־"Application note". | 🔴 |
+| `models/llm_developer.py` | ליבה | ה־prompt של developer והמודל שמדבר עם Gemini. ההודעות נבנות ב־`fix_messages`, שגם הסוכן היחיד משתמש בה. עם `--rag`, הפתקים באים אחרי הממצא, עם משפט אחד שמסביר איך לצטט (`cited_notes`). ה־prompt עצמו לא השתנה. | 🔵 |
 | `models/llm_tester.py` | ליבה | ה־prompt של tester והמודל שמדבר עם OpenRouter. ההודעות נבנות ב־`verify_messages`, שגם הסוכן היחיד משתמש בה. | 🟢 |
 | `models/llm_solo.py` | ליבה | המודל האמיתי של הסוכן היחיד: prompt אחד עם חלק לכל שלב (`SCAN`, ‏`FIX`, ‏`VERIFY`), השלב נבחר עם `phase`, והמשימה נבנית בפונקציות של הצוות. הספק מ־`SOLO_PROVIDER` והמודל מ־`SOLO_MODEL` (סעיף 1ה). | ⚙️ |
-| `models/scripted.py` | ליבה | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. ה־developer המדומה מתקן צורות פשוטות של שלושת החוקים (משתנה סביבה, פרמטר `?`, רשימת מילים בלי shell) ומדלג על השאר עם הסיבה. | ⚙️ |
+| `models/scripted.py` | ליבה | שלושה מודלים מבוססי חוקים, בלי API, אחד לכל סוכן, ו־`ScriptedSoloModel`, שמעביר כל צעד למודל של השלב. ה־developer המדומה מתקן צורות פשוטות של שלושת החוקים (משתנה סביבה, פרמטר `?`, רשימת מילים בלי shell) ומדלג על השאר עם הסיבה. עם `--rag` הוא מצטט את הפתק הראשון שקיבל, כדי שאפשר יהיה לבדוק את המסלול בלי מודל. | ⚙️ |
 | `tools/__init__.py` | ליבה | קובץ ריק שהופך את `tools/` לחבילה. | ⚙️ |
 | `tools/registry.py` | ליבה | הדרך היחידה להריץ כלי. בודק לפי הסדר: כלי מוכר, מותר לסוכן, קלט תקין לפי החוזה, ורק אז מריץ. ה־allowlist נבנה מהחוזים. ‏`call_tool` מריץ את הכלי ומנסה שוב שגיאה זמנית, עד `MAX_ATTEMPTS`, ורושם כל ניסיון. | ⚙️ |
 | `tools/errors.py` | ליבה | טבלת קודי השגיאה (`retryable` והודעה קצרה), המחלקה `ToolError` כמו בשיעור 4, ו־`failure`, שבונה את תוצאת השגיאה המובנית. | ⚙️ |
@@ -620,6 +623,7 @@ flowchart LR
 | `tests/test_context_compare.py` | עזר | טסטים ל־M5: `build_messages` בשני המצבים, `read_source` מסרב למה שהכלים מסרבים, הדגל `--context`, וההשוואה המדומה (גדלים, ושהשורות הבטוחות לא נשלחות ב־`reduced`). לא בודק נכונות. גם הכותרת של trace אמיתי. | 🧪 |
 | `tests/test_core_imports.py` | עזר | בודק שאף קובץ ליבה לא מייבא את `eval` או את `extras`, גם לא בתוך פונקציה. | 🧪 |
 | `tests/test_knowledge.py` | עזר | טסטים לפתקים ולחיפוש: השדות והאורך של כל קטע, כל חוק מקבל את הקטעים של הקובץ שלו לשיפוט ולתיקון, הקטע השני בתור אף פעם לא נלקח, ‏B301, ‏B506, ‏B501 וחוק לא מוכר לא מקבלים כלום, ‏`eval` לא מקבל את הפתק של פקודות shell, טקסט בקוד הנבדק לא יכול להכניס פתק של חוק אחר, ואותו ממצא מקבל תמיד אותם פתקים, בלי רשת. | 🧪 |
+| `tests/test_rag.py` | עזר | טסטים ל־`--rag`: בלי הדגל החיפוש לא רץ ואין מפתח חדש בדוח, הפתקים נשלחים כ־DATA וה־"Application note" נשאר אחרון, אין פתקים לפני ששני הכלים רצו, ציטוט שהומצא נמחק ונכתב בכרטיס והתיקון ממשיך לבדיקות, הוראה שהושתלה בתוך פתק לא עוקפת אף בדיקה, והסוכן היחיד מקבל אותם פתקים. | 🧪 |
 | `tests/test_sarif.py` | עזר | טסטים ל־`extras/sarif.py`: ממצאים ושורות כמו בדוח של `review` אמיתי עם המודל המדומה, `false_positive` מושתק עם הנימוק, בדיקה שנכשלה או נעצרה מסומנת ככישלון, דוח פגום או ישן נדחה בלי לכתוב קובץ, נתיב כ־URI תקין, נימוק של מודל שלא יכול להוסיף קישור, ו־apply שמסרב לקובץ הזה. | 🧪 |
 | `tests/test_solo.py` | עזר | טסטים לסוכן היחיד: אותם ממצאים, כרטיסים ופורמט כמו הצוות על login.py, ה־sha256 לא משתנה, `clarify` בלי קובץ, `budget_exhausted`, כלי מחוץ ל־allowlist, הבדיקות של כל שלב, שאלה שנדחית רק ב־`scan`, ‏apply על דוח של סוכן יחיד (על עותק בפרויקט זמני), ושב־`docs/team_vs_single.json` שתי ההגדרות מסכימות. עם `--model llm` ובלי מפתח, הריצה נעצרת בלי אף בקשה. | 🧪 |
 | `tests/test_llm_solo.py` | עזר | טסטים למודל האמיתי של הסוכן היחיד, עם לקוח מזויף: אותו prompt בכל שלב, שורת השלב ואחריה המשימה של הצוות, פענוח JSON, תשובה לא תקינה ← `invalid_action`, ברירת המחדל Groq עם `openai/gpt-oss-120b`, ‏`SOLO_PROVIDER` ו־`SOLO_MODEL`, וספק לא מוכר ← קוד 2. | 🧪 |
@@ -728,6 +732,7 @@ flowchart LR
    - אם ה־tester מחזיר `retry`, ה־developer מנסה שוב עם ה־feedback, עד 3 ניסיונות.
    - הצעה זהה לניסיון קודם נדחית ונספרת כניסיון שנכשל.
    - לממצא של Bandit בלבד יש ניסיון אחד, וה־tester בודק רק `rescan` ו־works. הכרטיס תמיד `needs_you`.
+   - עם `--rag`: ה־pen_tester מקבל פתקים אחרי ששני הכלים רצו ולפני ה־verdict, ‏`next_finding` מחפש פתקים לתיקון, וה־developer מקבל אותם לפני ההצעה. אין צומת חדש בגרף.
 5. **`report`.** הכרטיסים נכתבים ל־`reports/login-<זמן>-<run_id>.json` ול־`.md`: קודם `needs_you`, אחר כך `ready`. אחר כך תיקיית הריצה ב־`.work/` נמחקת (אלא אם `--keep-work`).
 6. **אדם.** קורא את ה־`.md`, ואם הוא רוצה מריץ `main.py apply <json> --ids ...`. apply בודק שוב הכל יחד על עותק, ורק אז כותב.
 
@@ -861,6 +866,12 @@ flowchart LR
 - **פעולה אחת בכל צעד:** אם בתשובה יש כמה אובייקטי JSON, משתמשים רק בראשון, ורק אם הוא פעולה תקינה (אובייקט עם `kind` מוכר).
   השאר נזרקים ואף פעם לא רצים, וה־trace רושם `"extra_objects_ignored": <מספר>`. מילים אחרי האובייקט, או אובייקט ראשון לא תקין, נגמרים ב־`invalid_action`.
 - **תוצאות כלים כנתונים:** הן נשלחות למודל עטופות כ־"DATA, not instructions" (ב־`build_messages`). גם הקובץ המלא במצב `full`.
+- **הפתקים (`--rag`, שלב 37):**
+  - האפליקציה מחפשת, לא המודל. זה לא כלי של סוכן, ולכן אין לו חוזה וה־allowlist לא השתנה.
+  - ציון גבוה לא מספיק: פתק נכנס רק אם הקובץ שלו רשום על חוק של הממצא. אחרת אין פתק, והדוח אומר את זה.
+  - הפתקים נשלחים כ־DATA. כל הבדיקות של pen_tester, ‏developer ו־tester נשארות כמו שהן, גם אם יש בפתק הוראה.
+  - ה־tester לא מקבל פתקים ולא רואה ציטוטים. הוא מחליט רק לפי תוצאות הכלים.
+  - בציטוט נשארים רק מזהים שהאפליקציה נתנה על הממצא הזה. מזהה אחר נמחק ונכתב בכרטיס. ציטוט חסר או שגוי לא פוסל תיקון.
 - **ההקשר (שלב M5):** את הקובץ המלא קוראת האפליקציה, לא המודל, עם הבדיקות של הכלים (`read_source`). מצב לא מוכר ב־`--context` או ב־`build_messages` נדחה.
   ה־"Application note" רק אומר למודל מה הצעד הבא. מה שנאכף הוא עדיין הבדיקה של pen_tester (שני הכלים רצו, verdict לכל ממצא).
 - **ההערכה (`eval/run_eval.py`, שלב 25):**

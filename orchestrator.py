@@ -38,6 +38,7 @@ import reports
 from agents.base_agent import ended_in
 from state import ReviewState, new_run_id
 from tools.findings import only_bandit
+from tools.knowledge import find_notes
 from tools.registry import call_tool
 from tools.workspace import create_original_copy, end_run, remove_copy, resolve_in_project, start_run
 
@@ -54,12 +55,14 @@ def run_config(run_id):
 
 
 class Orchestrator:
-    def __init__(self, pen_tester, developer, tester, deadline, keep_work=False, on_event=None):
+    def __init__(self, pen_tester, developer, tester, deadline, keep_work=False, on_event=None, rag=False):
         self.pen_tester, self.developer, self.tester = pen_tester, developer, tester
         self.deadline = deadline
         self.keep_work = keep_work
         # Called with a small dict each time a node starts (main.py prints it with --trace).
         self.on_event = on_event
+        # True: the application gives the pen_tester and the developer notes from knowledge/ (main.py review --rag).
+        self.rag = rag
         self.graph = self.build_graph()
 
     def build_graph(self):
@@ -160,7 +163,7 @@ class Orchestrator:
         self.emit("scan")
         source = resolve_in_project(state["file_path"]) if state["file_path"] else None
         sha256 = reports.file_sha256(source) if source is not None and source.is_file() else None
-        run = self.pen_tester.review(state["file_path"])
+        run = self.pen_tester.review(state["file_path"], rag=self.rag)
         runs = {**state["runs"], "pen_tester": run["trace"]}
         if run["status"] != "final" or run["result"]["status"] == "input_error":
             if self.out_of_time():
@@ -181,8 +184,11 @@ class Orchestrator:
             return {"finding": None}
         finding, rest = state["queue"][0], state["queue"][1:]
         self.emit("next_finding", finding["id"])
-        return {"finding": finding, "queue": rest, "attempts": [], "proposal": None,
-                "attack_before": self.attack_before(state["file_path"], finding)}
+        update = {"finding": finding, "queue": rest, "attempts": [], "proposal": None,
+                  "attack_before": self.attack_before(state["file_path"], finding)}
+        if self.rag:
+            update["notes"] = find_notes(finding, "fix")  # replaces the notes of the finding before
+        return update
 
     def develop(self, state):
         finding, attempts = state["finding"], state["attempts"]
@@ -193,7 +199,7 @@ class Orchestrator:
 
         feedback = attempts[-1]["feedback"] if attempts else None
         previous = [a["proposal"] for a in attempts if a["proposal"] and a["proposal"]["status"] == "proposed"]
-        run = self.developer.fix_one(state["file_path"], finding, feedback, previous)
+        run = self.developer.fix_one(state["file_path"], finding, feedback, previous, notes=state.get("notes"))
         runs = self._add_run(state, "developer", finding["id"], number, run["status"], run["trace"])
 
         if run["status"] == "final" and "error" in run["result"]:  # the model could not be reached, or a tool failed on every attempt
@@ -266,6 +272,10 @@ class Orchestrator:
                     for agent in (self.pen_tester, self.developer, self.tester)}
         final_report = reports.build_report(state["file_path"], state.get("sha256"), findings, state["cards"], not_done,
                                             state["stop_reason"], status, requests, state["run_id"])
+        if self.rag:
+            # The same search as in the pen_tester's messages, on the same findings, so the same notes.
+            for row, found in zip(final_report["findings"], findings):
+                row["notes"] = [note["id"] for note in find_notes(found, "judge")]
         return {"final_report": final_report, "not_done": added}
 
     # ---------- conditional edges: they only choose the next node ----------
@@ -319,7 +329,8 @@ class Orchestrator:
         return {"runs": runs, "attempts": attempts, "cards": [card], "outcome": "done"}
 
     def card(self, state, status, attempts, notes=()):
-        return reports.make_card(state["file_path"], state["finding"], status, state["attack_before"], attempts, notes)
+        return reports.make_card(state["file_path"], state["finding"], status, state["attack_before"], attempts, notes,
+                                 state.get("notes"))
 
     def attack_before(self, file_path, finding):
         """Run the finding's attack test once on an unchanged copy. Expected: failed."""

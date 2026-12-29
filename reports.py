@@ -33,14 +33,20 @@ PARTIAL_PROOF = "partial proof: no attack test"
 PARTIAL_NOTE = ("הוכחה חלקית: רק Bandit מצא את הממצא הזה, ואין לו טסט התקפה. הבדיקות מראות רק ש־Bandit"
                 " כבר לא מדווח עליו ושהקוד עדיין עובד, לא שההתקפה נחסמה. לכן הכרטיס תמיד צריך אותך.")
 
+NO_NOTE = "אין מקור במאגר לחוק הזה"
+CITATION_NOTE = "ציטוט מראה באיזה פתק ה־developer השתמש, לא שהתיקון נכון."
+
 
 def file_sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def make_card(file_path, finding, status, attack_before, attempts, notes=()):
+def make_card(file_path, finding, status, attack_before, attempts, notes=(), given_notes=None):
     """Build one card. attempts is the finding's history, oldest first:
-    [{"number", "proposal" or None, "verification" or None, "feedback"}]. The last one decides."""
+    [{"number", "proposal" or None, "verification" or None, "feedback"}]. The last one decides.
+
+    notes are lines for the human. given_notes are the chunks of knowledge/ the developer got
+    (review --rag); None means a run without --rag, and then the card has no "notes"."""
     last = attempts[-1] if attempts else {}
     proposal = last.get("proposal") or {}
     verification = last.get("verification") or {}
@@ -57,7 +63,9 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=()):
     partial = only_bandit(finding)
     if partial:
         notes = [PARTIAL_NOTE, *notes]
-    return {
+    if proposal.get("unknown_notes"):
+        notes = [*notes, f"ה־developer ציטט פתק שלא קיבל, והציטוט הוסר: {', '.join(proposal['unknown_notes'])}"]
+    card = {
         "id": finding["id"],
         "status": status,
         "cwe": finding["cwe"],
@@ -76,6 +84,10 @@ def make_card(file_path, finding, status, attack_before, attempts, notes=()):
         "failed_attempts": [{"number": a["number"], "feedback": a["feedback"]} for a in failed],
         "look_here": _look_here(status, attack_before, checks, verification, notes, partial),
     }
+    if given_notes is not None:
+        card["notes"] = {"given": [{"id": note["id"], "source": note["source"]} for note in given_notes],
+                         "cited": proposal.get("cited_notes", [])}
+    return card
 
 
 def _look_here(status, attack_before, checks, verification, notes, partial=False):
@@ -169,8 +181,13 @@ def _render_findings(findings):
     lines = [f"## כל הממצאים ({len(findings)})", "",
              "ממצא שסומן false_positive לא מקבל כרטיס. כדאי לקרוא את הנימוק שלו.", "",
              "| מזהה | שורה | CWE | חוק | verdict | נימוק ה־pen_tester |", "|---|---|---|---|---|---|"]
+    with_notes = "notes" in findings[0]  # only with --rag
+    if with_notes:
+        lines[-2:] = [lines[-2] + " פתקים שה־pen_tester קיבל |", lines[-1] + "---|"]
     for f in findings:
-        cells = (f["id"], f["line"], f["cwe"], f["rule"], f["verdict"], f["reason"])
+        cells = [f["id"], f["line"], f["cwe"], f["rule"], f["verdict"], f["reason"]]
+        if with_notes:
+            cells.append(", ".join(f["notes"]) or NO_NOTE)
         lines.append("| " + " | ".join(_cell(value) for value in cells) + " |")
     return lines
 
@@ -178,6 +195,14 @@ def _render_findings(findings):
 def _cell(value):
     """One table cell. The reason is the model's text: a new line or a | must not break the table."""
     return " ".join(str(value).split()).replace("|", "&#124;")
+
+
+def _render_notes(notes):
+    if not notes["given"]:
+        return [f"- **פתקים:** {NO_NOTE}."]
+    given = ", ".join(f"{note['id']} ({note['source']})" for note in notes["given"])
+    return [f"- **פתקים שה־developer קיבל:** {given}",
+            "- **פתקים שהוא ציטט:** " + (f"{', '.join(notes['cited'])}. {CITATION_NOTE}" if notes["cited"] else "אף אחד.")]
 
 
 def _render_card(card):
@@ -200,6 +225,8 @@ def _render_card(card):
     ]
     for attempt in card["failed_attempts"]:
         lines.append(f"  - ניסיון {attempt['number']} נכשל: {attempt['feedback']}")
+    if "notes" in card:  # only with --rag
+        lines += _render_notes(card["notes"])
     if card["look_here"]:
         lines.append("- **שים לב:**")
         lines += [f"  - {item}" for item in card["look_here"]]

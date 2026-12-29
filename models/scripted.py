@@ -89,18 +89,17 @@ class ScriptedDeveloperModel(DecisionModel):
         if not diff.get("ok"):
             return _skip(finding, f"make_diff failed: {diff.get('error')}")
         args = state["actions"][-1]["args"]
-        return {
-            "kind": "final",
-            "text": "Proposed a fix.",
-            "proposal": {
-                "finding_id": finding["id"],
-                "status": "proposed",
-                "start_line": args["start_line"],
-                "end_line": args["end_line"],
-                "replacement": args["replacement"],
-                "explanation": EXPLANATIONS[finding["rule"]],
-            },
+        proposal = {
+            "finding_id": finding["id"],
+            "status": "proposed",
+            "start_line": args["start_line"],
+            "end_line": args["end_line"],
+            "replacement": args["replacement"],
+            "explanation": EXPLANATIONS[finding["rule"]],
         }
+        if state.get("notes"):  # --rag: cite the first note, so the path can be tested without a model
+            proposal["cited_notes"] = [state["notes"][0]["id"]]
+        return {"kind": "final", "text": "Proposed a fix.", "proposal": proposal}
 
 
 def _skip(finding, explanation):

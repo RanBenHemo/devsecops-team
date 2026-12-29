@@ -49,16 +49,20 @@ class Developer(BaseAgent):
             overall = "budget_exhausted"
         return {"status": overall, "result": report.to_dict(), "runs": runs, "not_done": not_done}
 
-    def fix_one(self, file_path, finding, feedback=None, previous=()):
+    def fix_one(self, file_path, finding, feedback=None, previous=(), notes=None):
         """One attempt to fix one finding. Returns the run (status, result, trace).
 
         feedback is the note on the last failed attempt; the model gets it as DATA.
         previous holds the earlier proposals for this finding.
+        notes are the ones the application found for this finding (an empty list: it found none).
+        None means that the run is without notes (no --rag), and then nothing here changes.
         """
         state = {"file_path": file_path, "finding": finding, "actions": [], "observations": [],
                  "previous_proposals": [dict(p) for p in previous]}
         if feedback:
             state["feedback"] = feedback
+        if notes is not None:
+            state["notes"] = list(notes)
         return self.run(state)
 
     def check_answer(self, action, state):
@@ -107,7 +111,13 @@ class Developer(BaseAgent):
         return None
 
     def finish(self, action, state):
-        proposal = action["proposal"]
+        result = self._proposal(action["proposal"], state)
+        if "notes" in state:
+            # A citation never decides about the fix: a wrong one is dropped, and the fix goes on to its checks.
+            result.update(check_citations(action["proposal"].get("cited_notes"), state["notes"]))
+        return result
+
+    def _proposal(self, proposal, state):
         if proposal["status"] == "skipped":
             return PatchProposal(state["finding"]["id"], "skipped", explanation=proposal["explanation"].strip()).to_dict()
         return PatchProposal(
@@ -122,3 +132,13 @@ class Developer(BaseAgent):
 
     def finish_with_error(self, error, state):
         return {"error": error}
+
+
+def check_citations(cited, notes):
+    """Keep only the ids of notes we really gave. What the model wrote may be anything, not only a list of ids.
+    unknown_notes are the dropped ones, short enough for the card."""
+    if not isinstance(cited, list):
+        cited = [] if cited is None else [cited]
+    given = [note["id"] for note in notes]
+    unknown = [" ".join(str(item).split())[:60] for item in cited if item not in given]
+    return {"cited_notes": [note_id for note_id in given if note_id in cited], "unknown_notes": unknown[:5]}

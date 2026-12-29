@@ -8,8 +8,10 @@ import json
 
 import config
 from models.llm_adapter import LLMClient
-from models.llm_common import PLAIN_TEXT_NOTE, LLMDecisionModel, build_messages
-from tools.workspace import read_source
+from models.llm_common import PLAIN_TEXT_NOTE, LLMDecisionModel, build_messages, notes_text
+from tools.findings import merge_findings
+from tools.knowledge import find_notes
+from tools.workspace import read_source, resolve_in_project
 
 SYSTEM_PROMPT = """\
 You are pen_tester, a security reviewer for Python code. You work in steps.
@@ -79,12 +81,35 @@ def progress(state):
 ASK_FOR_FILE = {"kind": "clarify", "text": "Which Python file should I check?"}
 
 
+def judge_notes(state):
+    """The notes for the findings of this scan (main.py review --rag), each note once.
+
+    Empty until both tools succeeded on the file: before that there are no findings to look for.
+    The findings are merged like in the agent's check_final, so the rules are the same."""
+    results = {}
+    for action, observation in zip(state.get("actions", []), state.get("observations", [])):
+        if action.get("kind") == "tool" and action.get("name") in TOOLS_IN_ORDER and observation.get("ok"):
+            if resolve_in_project(action["args"]["file_path"]) == resolve_in_project(state["file_path"]):
+                results[action["name"]] = observation["findings"]
+    if len(results) < len(TOOLS_IN_ORDER):
+        return []
+    notes = {}  # by id: two findings of one rule get the same notes
+    for finding in merge_findings(results["analyze_code"], results["run_bandit"]):
+        for note in find_notes(finding, "judge"):
+            notes[note["id"]] = note
+    return list(notes.values())
+
+
 def scan_messages(system_prompt, state, context_mode):
     """The messages of one scan step. The single agent (models/llm_solo.py) uses them too."""
     task = f"Check this file: {state['file_path']}"
     # Full mode: the application (never the model) reads the file, with the tools' checks.
     source = read_source(state["file_path"]) if context_mode == "full" else None
     messages = build_messages(system_prompt, task, state, context_mode, source)
+    if state.get("rag"):
+        notes = judge_notes(state)
+        if notes:
+            messages.append({"role": "user", "content": "Notes about these weaknesses " + notes_text(notes)})
     # Last, so the model reads it right before it answers (in the task it was ignored).
     messages.append({"role": "user", "content": "Application note: " + progress(state)})
     return messages
