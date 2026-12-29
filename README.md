@@ -12,6 +12,8 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 פרויקט בקורס סוכני AI. רן בן חמו, חן קדוש.
 
+**בדיקות ותוצאות:** [docs/TEST_REPORT.md](docs/TEST_REPORT.md) (דוח הבדיקות: מה נבדק, איפה, ומה לא נבדק) ו־[docs/EVALUATION.md](docs/EVALUATION.md) (הריצות עם מודלים אמיתיים, והצוות מול סוכן יחיד).
+
 מסמכי אבן דרך 1: `docs/milestone1.md` (הסיכום), `docs/ai_usage.md` (נספח שימוש ב־AI), `docs/TOOLS.md` (חוזי הכלים), `docs/CHANGES.md` (שינויים מההצעה), `docs/ARCHITECTURE.md` (הארכיטקטורה המלאה).
 
 מסמכי אבן דרך 2: `docs/milestone2.md` (דוח ההתקדמות), `docs/lesson4_comparison.md` (ההשוואה לשיעור 4), `docs/ai_usage.md` (נספח שימוש ב־AI).
@@ -44,7 +46,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 |---|---|---|---|
 | 1 | ‏README, ‏Colab, גרסאות, בלי סודות | `README.md`, ‏`colab/devsecops_milestone1.ipynb`, ‏`requirements.txt`, ‏`.env.example` | סעיפים 1–2 |
 | 2 | חוזי כלים, אימות, הרשאות, שגיאות זמניות וקבועות, timeout וניסיונות | ‏`docs/TOOLS.md` (נוצר מ־`tools/contracts.py`), ‏`tools/registry.py`, ‏`tools/errors.py` | — |
-| 3 | לפחות 3 טסטים לכל כלי, בפקודה אחת ובלי שירות | ‏`tests/tools/test_<tool>.py` (10 לכל כלי), ‏`tools/mocks.py` | סעיף 3 |
+| 3 | לפחות 3 טסטים לכל כלי, בפקודה אחת ובלי שירות | ‏`tests/tools/test_<tool>.py` (לפחות 10 לכל כלי), ‏`tools/mocks.py` | סעיף 3 |
 | 4 | ‏State, שתי שיחות נפרדות, השוואת הקשר | ‏`state.py`, ‏`orchestrator.py`, הטסט `test_two_runs_on_one_compiled_graph_never_mix` ב־`tests/test_runs.py`, ‏`experiments/context_compare.py`, ‏`docs/context_comparison.json` | סעיפים 6–7 |
 | 5 | לולאה, תנאי עצירה, traces | `agents/base_agent.py`, ‏`docs/traces/normal_run.json`, ‏`docs/traces/transient_failure_run.json`, ‏`tests/test_traces.py` | סעיפים 4–5 |
 | 6 | סיכום של עד 2 עמודים | `docs/milestone1.md` | — |
@@ -67,7 +69,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 
 </div>
 
-עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`experiments/` (ההשוואות) ו־`colab/` (המחברת).
+עוד: `agents/` (שלושת הסוכנים, וגם `solo.py` לסוכן היחיד), `models/` (המודל המדומה והמתאמים למודלים אמיתיים), `main.py` (שורת הפקודה), `config.py` (כל המגבלות), `tests/`, ‏`scripts/` (הדמו, הגרף ויצירת המסמכים), ‏`experiments/` (ההשוואות), ‏`eval/` (ההערכה), ‏`extras/` (ההרחבות, ראו `extras/README.md`) ו־`colab/` (המחברת).
 
 ‏`lesson4_loop/`: לולאת ה־`while` של שיעור 4, כפי שהייתה לפני אבן דרך 2, נשמרה כאן להשוואה בלבד. האפליקציה לא משתמשת בה, והטסטים בודקים שה־subgraph נותן בדיוק אותן ריצות.
 
@@ -218,7 +220,7 @@ GEMINI_API_KEY=המפתח-שלכם
     כל טסט התקפה נושא בשמו את שם החוק, ורץ רק טסט ההתקפה של החוק שמתקנים.
 
 הטסטים רצים בתהליך נפרד, עם timeout של 30 שניות ועם סביבה מצומצמת: רק `PATH`, `SYSTEMROOT`, `WINDIR`, `COMSPEC`,
-`TEMP`/`TMP` (בתוך תיקיית הריצה), `SAMPLE_UNDER_TEST` ו־`PYTHONDONTWRITEBYTECODE`. אין שם מפתחות או טוקנים.
+`TEMP`/`TMP` (בתוך תיקיית הריצה), `SAMPLE_UNDER_TEST`, ‏`PYTHONDONTWRITEBYTECODE` ו־`PYTEST_DISABLE_PLUGIN_AUTOLOAD`. אין שם מפתחות או טוקנים.
 
 המודל בוחר `verdict`: `approve`, `retry` (עם feedback ל־developer) או `human`.
 האפליקציה מאשרת `approve` רק אם החולשה נסגרה, אין ממצאים חדשים ושני סוגי הטסטים עברו. אחרת הריצה נגמרת
@@ -271,14 +273,14 @@ OPENROUTER_API_KEY=המפתח-שלכם
 
 לפני הכרטיסים יש טבלה של כל הממצאים, עם ה־verdict והנימוק של pen_tester. ממצא `false_positive` לא מקבל כרטיס, ולכן הוא מופיע רק שם.
 
-רק אדם מחיל תיקונים, ורק אחרי שקרא את הכרטיסים:
+רק אדם מחיל תיקונים, ורק אחרי שקרא את הכרטיסים. שם הדוח כאן הוא דוגמה: כותבים את השם של הקובץ שנוצר אצלכם ב־`reports/`:
 
 ```
 # Windows
-.venv\Scripts\python.exe main.py apply reports/login-20261027-120000.json --ids F1,F2
+.venv\Scripts\python.exe main.py apply reports/login-20261229-094706-9cfe553a.json --ids F1,F2
 
 # macOS / Linux
-.venv/bin/python main.py apply reports/login-20261027-120000.json --ids F1,F2
+.venv/bin/python main.py apply reports/login-20261229-094706-9cfe553a.json --ids F1,F2
 ```
 
 ‏apply מסרב (קוד יציאה 3, עם סיבה) במקרים האלה:
@@ -368,7 +370,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 הזמנים, ה־`run_id` וה־`copy_id` משתנים בכל ריצה. הטסט `tests/test_traces.py` מריץ את שלוש הפקודות מחדש
 ומשווה את המבנה (סטטוסים, כלים וניסיונות) לקבצים השמורים, כך שהם לא יכולים להתרחק מהקוד.
 
-קובץ שלישי, `docs/traces/normal_run_llm.json`, הוא **ריצה של מודל אמיתי** (צריך מפתחות ב־`.env`). הכותרת שלו אומרת את זה,
+קובץ נוסף, `docs/traces/normal_run_llm.json`, הוא **ריצה של מודל אמיתי** (צריך מפתחות ב־`.env`). הכותרת שלו אומרת את זה,
 ואין לו טסט, כי מודל אמיתי יכול לקחת צעדים אחרים בכל ריצה. בריצה השמורה כל שלושת הסוכנים עבדו, והדוח `complete`:
 
 ```
@@ -448,5 +450,6 @@ import sys
 ```
 
 ב־GitHub, ‏`.github/workflows/tests.yml` מריץ את אותה פקודה על Linux עם Python 3.12 ו־3.13, בכל push ובכל PR, בלי מפתחות (התג "tests" למעלה).
+מה הטסטים בודקים ומה לא: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 הממצאים הצפויים לכל קובץ דוגמה מופיעים ב־`samples/EXPECTED.md`.
