@@ -68,6 +68,9 @@ WORK_DIR = PROJECT_ROOT / ".work"
 BEHAVIOR_DIR = PROJECT_ROOT / "samples" / "behavior"
 BEHAVIOR_TIMEOUT = 30
 
+# Our notes about weaknesses (tools/knowledge.py).
+KNOWLEDGE_DIR = PROJECT_ROOT / "knowledge"
+
 # OpenAI-compatible model providers. Keys and model names come from the environment.
 PROVIDERS = {
     "groq": {
