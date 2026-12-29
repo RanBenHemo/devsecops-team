@@ -142,6 +142,14 @@ def test_the_evaluation_note_is_true_for_the_saved_runs_4_and_5():
         assert milestone2_demo.FIX_LABELS[name] == label
 
 
+def test_the_evaluation_note_is_true_for_the_saved_run_6():
+    name = "results-llm-team-20261228-214702.json"
+    saved = json.loads((config.PROJECT_ROOT / "eval" / name).read_text(encoding="utf-8"))
+
+    assert saved["state"] == "COMPLETE" and saved["runs"][0]["totals"]["cases_matched"] == 13
+    assert milestone2_demo.FIX_LABELS[name] == "after both fixes"
+
+
 def test_the_agent_subgraph_drawing_has_every_node():
     text = draw_graph.agent_graph().draw_mermaid()
 
