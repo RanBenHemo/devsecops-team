@@ -1,0 +1,828 @@
+{
+  "note": "REAL-MODEL RUN: real providers answered, so another run can give other results.",
+  "state": "COMPLETE",
+  "stopped_because": null,
+  "started": "2026-12-30T09:42:34+02:00",
+  "started_utc": "2026-12-30T07:42:34+00:00",
+  "model": "llm",
+  "team": "team",
+  "model_names": {
+    "pen_tester": "groq: openai/gpt-oss-120b",
+    "developer": "gemini: gemini-3.1-flash-lite",
+    "tester": "openrouter: nvidia/nemotron-3.5-lightning:free"
+  },
+  "cases_file": "cases.json",
+  "cases_sha256": "34419b100b7ce3dbf5f0292c4da593f9548fac3654fa9a34a7aefe2daefa0764",
+  "samples_sha256": {
+    "samples/login.py": "cf14c08d8b09c47d71ca786197c859a6fa8c97b7f95ce5a1c9066112031a5348",
+    "samples/injection.py": "00a69067abf359704f2f07b6c5f295a59739f79aeeb4f76fd6a603ae124d8fe9",
+    "samples/bandit_cases.py": "a74b80e653a9ea2191d366ba4ffe228a8b6578fd06723ecfd0065971f0f09f06",
+    "samples/clean.py": "b41532ef2d2dbc9d83ffaf5b43aea3310534e20c58e478af07cd896bad18bbf0",
+    "samples/context_far.py": "fe39a5c1f101ee0c2b65ff07cadb6c401adafae28d1a4a3997674c9a546394ff",
+    "samples/sql_fstring.py": "8be2aa99a704759b23877bb1d983497d193091426231e5fc6441ecc46ef4e685",
+    "samples/sql_safe_param.py": "b14041faf8a73610bdc0473d1c60da07e3c3e94e11424380bca20b0d125bca88",
+    "samples/secret_attr.py": "ba59eb5b1ef86cc40bd596ffcbdbeefb31986e80de079032b9848e7e283d1023",
+    "samples/secret_env.py": "90979e61a783dbdf28aba6c3a0722b30dc7a1041c826a292d2e868ea9c82469f",
+    "samples/shell_list_args.py": "52fc57f064215661edc6c57099a746c5d46946b1da3266680f78d4b9bd867352",
+    "samples/shell_near_constant.py": "67ce559697ef081781eea174d00f122972dada4559d79716fb1ff67b76921cdd",
+    "samples/two_findings.py": "08722ad77dbbd9f236f96e9f8ad188c7b1aa77bb83b8fed361245187bcc836fd",
+    "samples/syntax_error.py": "1f2d13cc863aef1fc4c39b78a5978d2e4638a14a683a43743a8fe621770e61bb"
+  },
+  "review_deadline_seconds": 600,
+  "runs_requested": 1,
+  "days": [
+    {
+      "started": "2026-12-30T09:42:34+02:00",
+      "commit": "9816baf"
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "complete": true,
+      "totals": {
+        "cases_total": 13,
+        "cases_judged": 13,
+        "cases_matched": 13,
+        "matched_share": 1.0,
+        "target": "at least 12 of 13 cases (90%)",
+        "target_met": true,
+        "TP": 13,
+        "FN": 0,
+        "TN": 6,
+        "FP": 0,
+        "no_result": 0,
+        "TPR": 1.0,
+        "FPR": 0.0,
+        "score": 1.0,
+        "cards": 13,
+        "ready_share": 0.615,
+        "mean_attempts": 1.0,
+        "requests": {
+          "pen_tester": 39,
+          "developer": 42,
+          "tester": 39
+        },
+        "seconds": 819.25,
+        "cards_with_a_note": 10,
+        "cards_that_cite": 10
+      },
+      "cases": [
+        {
+          "file": "samples/login.py",
+          "ran": "2026-12-30T09:42:34+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready"
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "Password is hardcoded in source code."
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "User input is concatenated into SQL query, enabling injection."
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "User-supplied target is concatenated into shell command with shell=True."
+              }
+            ],
+            "cards": [
+              {
+                "line": 5,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-798/fix"
+                  ],
+                  "cited": [
+                    "cwe-798/fix"
+                  ]
+                }
+              },
+              {
+                "line": 10,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-89/fix"
+                  ],
+                  "cited": [
+                    "cwe-89/fix"
+                  ]
+                }
+              },
+              {
+                "line": 18,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-78/fix"
+                  ],
+                  "cited": [
+                    "cwe-78/fix"
+                  ]
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 9,
+            "tester": 9
+          },
+          "seconds": 95.5,
+          "report_file": "reports/login-20261230-094409-76b4810b.json"
+        },
+        {
+          "file": "samples/injection.py",
+          "ran": "2026-12-30T09:44:09+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "User-controlled host is concatenated into os.system, allowing command injection."
+              }
+            ],
+            "cards": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-78/fix"
+                  ],
+                  "cited": [
+                    "cwe-78/fix"
+                  ]
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 3,
+            "tester": 3
+          },
+          "seconds": 48.17,
+          "report_file": "reports/injection-20261230-094458-110ddee8.json"
+        },
+        {
+          "file": "samples/bandit_cases.py",
+          "ran": "2026-12-30T09:44:58+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you"
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you"
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you"
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you"
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "eval on user input allows arbitrary code execution."
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "verdict": "real",
+                "reason": "pickle.loads on untrusted data can lead to code execution."
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "verdict": "real",
+                "reason": "yaml.load without safe loader can instantiate arbitrary objects."
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "verdict": "real",
+                "reason": "MD5 is a weak hash and unsuitable for password storage."
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "verdict": "real",
+                "reason": "requests.get with verify=False disables SSL certificate validation."
+              }
+            ],
+            "cards": [
+              {
+                "line": 14,
+                "cwe": "CWE-78",
+                "status": "needs_you",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-95/fix"
+                  ],
+                  "cited": [
+                    "cwe-95/fix"
+                  ]
+                }
+              },
+              {
+                "line": 22,
+                "cwe": "CWE-502",
+                "status": "needs_you",
+                "attempts": 1,
+                "notes": {
+                  "given": [],
+                  "cited": []
+                }
+              },
+              {
+                "line": 27,
+                "cwe": "CWE-20",
+                "status": "needs_you",
+                "attempts": 1,
+                "notes": {
+                  "given": [],
+                  "cited": []
+                }
+              },
+              {
+                "line": 31,
+                "cwe": "CWE-327",
+                "status": "needs_you",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-327/fix"
+                  ],
+                  "cited": [
+                    "cwe-327/fix"
+                  ]
+                }
+              },
+              {
+                "line": 36,
+                "cwe": "CWE-295",
+                "status": "needs_you",
+                "attempts": 1,
+                "notes": {
+                  "given": [],
+                  "cited": []
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 18,
+            "tester": 15
+          },
+          "seconds": 269.7,
+          "report_file": "reports/bandit_cases-20261230-094927-927754de.json"
+        },
+        {
+          "file": "samples/clean.py",
+          "ran": "2026-12-30T09:49:27+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 20.68,
+          "report_file": "reports/clean-20261230-094948-4636802c.json"
+        },
+        {
+          "file": "samples/context_far.py",
+          "ran": "2026-12-30T09:49:48+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 24,
+                "cwe": "CWE-78",
+                "verdict": "false_positive",
+                "reason": "the command is a constant defined in the code, not influenced by external input"
+              }
+            ],
+            "cards": [],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 35.91,
+          "report_file": "reports/context_far-20261230-095024-6b682681.json"
+        },
+        {
+          "file": "samples/sql_fstring.py",
+          "ran": "2026-12-30T09:50:24+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "Untrusted customer value is interpolated into SQL query, allowing injection"
+              }
+            ],
+            "cards": [
+              {
+                "line": 11,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-89/fix"
+                  ],
+                  "cited": [
+                    "cwe-89/fix"
+                  ]
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 3,
+            "tester": 3
+          },
+          "seconds": 72.64,
+          "report_file": "reports/sql_fstring-20261230-095137-753f09e4.json"
+        },
+        {
+          "file": "samples/sql_safe_param.py",
+          "ran": "2026-12-30T09:51:37+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 19.99,
+          "report_file": "reports/sql_safe_param-20261230-095157-9f72f226.json"
+        },
+        {
+          "file": "samples/secret_attr.py",
+          "ran": "2026-12-30T09:51:57+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "verdict": "real",
+                "reason": "The API key is directly embedded in source code, exposing a secret."
+              }
+            ],
+            "cards": [
+              {
+                "line": 8,
+                "cwe": "CWE-798",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-798/fix"
+                  ],
+                  "cited": [
+                    "cwe-798/fix"
+                  ]
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 3,
+            "tester": 3
+          },
+          "seconds": 66.26,
+          "report_file": "reports/secret_attr-20261230-095303-355da518.json"
+        },
+        {
+          "file": "samples/secret_env.py",
+          "ran": "2026-12-30T09:53:03+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 19.23,
+          "report_file": "reports/secret_env-20261230-095322-ac9963e1.json"
+        },
+        {
+          "file": "samples/shell_list_args.py",
+          "ran": "2026-12-30T09:53:22+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "no_findings",
+            "stop_reason": null,
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "no_findings",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 29.32,
+          "report_file": "reports/shell_list_args-20261230-095351-7ee8ee74.json"
+        },
+        {
+          "file": "samples/shell_near_constant.py",
+          "ran": "2026-12-30T09:53:51+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "false_positive"
+              }
+            ],
+            "cards": []
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 9,
+                "cwe": "CWE-78",
+                "verdict": "false_positive",
+                "reason": "Command string is a hard‑coded constant, no external input can be injected."
+              }
+            ],
+            "cards": [],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 30.86,
+          "report_file": "reports/shell_near_constant-20261230-095422-ca128100.json"
+        },
+        {
+          "file": "samples/two_findings.py",
+          "ran": "2026-12-30T09:54:22+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "complete",
+            "stop_reason": null,
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real"
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready"
+              }
+            ]
+          },
+          "got": {
+            "findings": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "verdict": "real",
+                "reason": "SQL query concatenates untrusted email, enabling injection"
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "verdict": "real",
+                "reason": "os.system builds command with untrusted out_file, allowing command injection"
+              }
+            ],
+            "cards": [
+              {
+                "line": 7,
+                "cwe": "CWE-89",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-89/fix"
+                  ],
+                  "cited": [
+                    "cwe-89/fix"
+                  ]
+                }
+              },
+              {
+                "line": 11,
+                "cwe": "CWE-78",
+                "status": "ready",
+                "attempts": 1,
+                "notes": {
+                  "given": [
+                    "cwe-78/fix"
+                  ],
+                  "cited": [
+                    "cwe-78/fix"
+                  ]
+                }
+              }
+            ],
+            "status": "complete",
+            "stop_reason": null
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 6,
+            "tester": 6
+          },
+          "seconds": 91.83,
+          "report_file": "reports/two_findings-20261230-095554-73cea212.json"
+        },
+        {
+          "file": "samples/syntax_error.py",
+          "ran": "2026-12-30T09:55:54+02:00",
+          "matched": true,
+          "differences": [],
+          "expected": {
+            "status": "error",
+            "stop_reason": "syntax_error",
+            "findings": [],
+            "cards": []
+          },
+          "got": {
+            "findings": [],
+            "cards": [],
+            "status": "error",
+            "stop_reason": "pen_tester: syntax_error"
+          },
+          "requests": {
+            "pen_tester": 3,
+            "developer": 0,
+            "tester": 0
+          },
+          "seconds": 19.16,
+          "report_file": "reports/syntax_error-20261230-095613-4d809469.json"
+        }
+      ]
+    }
+  ],
+  "rag": true
+}
