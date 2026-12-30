@@ -79,7 +79,7 @@ Project for the AI Agents course. Ran Ben Hemo, Chen Kadosh.
 המחברת מורידה את הריפו (התג `presentation-2`), מדפיסה את ה־commit שרץ, מתקינה את התלויות ומריצה את הטסטים, בלי מפתח.
 אחר כך היא מציירת את גרף הצוות ואת ה־subgraph של הסוכן, ומריצה עם המודל המדומה את הדמואים של `scripts/milestone2_demo.py`:
 ריצת review עם `node_log`, אותה ריצה עם פתקים ורמות הוכחה (`--rag`), מידע חסר (`interrupt` ואז `resume` על אותו `thread_id`), ארבעת המסלולים ושתי שיחות נפרדות.
-היא מציגה גם טבלה של ריצות ההערכה עם מודלים אמיתיים, מהקבצים השמורים `eval/results-llm-*.json`, בלי לשלוח בקשות.
+היא מציגה גם טבלה של ריצות ההערכה עם מודלים אמיתיים, מהקבצים השמורים ב־`eval/`, בלי לשלוח בקשות. הריצה עם `--rag` לא בטבלה הזו, והיא מתוארת ב־[docs/EVALUATION.md](docs/EVALUATION.md), סעיף 7.
 את הגרפים היא מציירת עם `draw_mermaid_png()` (צריך רשת), ואם זה לא עובד היא מציגה את `docs/graph.png` (לגרף הצוות) או את טקסט ה־Mermaid. כדי ליצור את התמונה מחדש:
 
 ```
@@ -342,7 +342,7 @@ OPENROUTER_API_KEY=המפתח-שלכם
 .venv/bin/python experiments/retrieval_eval.py
 ```
 
-‏`--rag` עובד גם עם `--team single` ועם `--model llm`. הפקודה השנייה בודקת, בלי מודל, אם החיפוש מוצא את הפתק הנכון לכל ממצא ב־`samples/`. המספרים: [docs/EVALUATION.md](docs/EVALUATION.md), סעיף 7.
+‏`--rag` עובד גם עם `--team single` ועם `--model llm`. הפקודה השנייה בודקת, בלי מודל, אם החיפוש מוצא את הפתק הנכון לכל ממצא ב־`samples/`. עם מודלים אמיתיים יש ריצת הערכה אחת עם `--rag`, והיא לא מוכיחה שהפתקים עוזרים. המספרים: [docs/EVALUATION.md](docs/EVALUATION.md), סעיף 7.
 
 ### מגבלות זמן
 
